@@ -17,8 +17,7 @@ import java.util.List;
  */
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
-    long countByOrderStatus(OrderStatus status);
-
+    /** Admin xoa tai khoan: da co don hang thi khong cho xoa (409). */
     boolean existsByUserId(Long userId);
 
     /** Tong tien cac don co trang thai chi dinh (0 neu khong co don nao). */

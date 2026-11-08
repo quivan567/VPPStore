@@ -70,11 +70,11 @@ export default function ProductDetailPage() {
   return (
     <div>
       <nav className="mb-4 flex flex-wrap items-center gap-1 text-sm text-slate-500" aria-label="Breadcrumb">
-        <Link to="/" className="hover:text-blue-600">Trang chủ</Link>
+        <Link to="/" className="hover:text-ink hover:underline">Trang chủ</Link>
         <ChevronRight size={14} />
-        <Link to="/products" className="hover:text-blue-600">Sản phẩm</Link>
+        <Link to="/products" className="hover:text-ink hover:underline">Sản phẩm</Link>
         <ChevronRight size={14} />
-        <Link to={`/products?categoryId=${product.categoryId}`} className="hover:text-blue-600">{product.categoryName}</Link>
+        <Link to={`/products?categoryId=${product.categoryId}`} className="hover:text-ink hover:underline">{product.categoryName}</Link>
         <ChevronRight size={14} />
         <span className="line-clamp-1 text-slate-700">{product.name}</span>
       </nav>
@@ -82,7 +82,7 @@ export default function ProductDetailPage() {
       <div className="card grid gap-8 p-4 sm:p-6 md:grid-cols-2">
         <ProductImage product={product} className="aspect-square rounded-xl" emojiSize="text-8xl" />
         <div className="flex flex-col">
-          <Link to={`/products?categoryId=${product.categoryId}`} className="text-sm font-medium text-blue-600 hover:underline">
+          <Link to={`/products?categoryId=${product.categoryId}`} className="text-sm font-medium text-ink hover:underline">
             {product.categoryName}
           </Link>
           <h1 className="mt-1 text-2xl font-bold text-slate-800">{product.name}</h1>

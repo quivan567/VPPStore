@@ -1,7 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", ui-serif, Georgia, serif;
+  --color-ink: #1b2a4a;
+  --color-ink-soft: #2c3e5f;
+  --color-paper: #f7f3ee;
 }
 
 @layer base {
@@ -9,7 +13,14 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-paper text-slate-800 antialiased;
+    font-family: var(--font-sans);
+  }
+  /* Phong serif chi dung cho khu ban hang (CustomerLayout co class "storefront"); trang admin giu phong thuong */
+  .storefront h1,
+  .storefront h2,
+  .font-display {
+    font-family: var(--font-display);
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
@@ -18,31 +29,31 @@
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60;
 }
 @utility btn-primary {
-  @apply btn bg-blue-600 text-white shadow-sm hover:bg-blue-700;
+  @apply btn bg-ink text-white shadow-sm hover:bg-ink-soft;
 }
 @utility btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-paper;
 }
 @utility btn-danger {
   @apply btn bg-red-600 text-white hover:bg-red-700;
 }
 @utility btn-ghost {
-  @apply btn text-slate-600 hover:bg-slate-100;
+  @apply btn text-slate-600 hover:bg-white/80;
 }
 @utility btn-sm {
   @apply px-3! py-1.5! text-xs!;
 }
 @utility input {
-  @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100;
+  @apply block w-full rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:bg-slate-100;
 }
 @utility input-error {
   @apply border-red-400! focus:border-red-500! focus:ring-red-100!;
 }
 @utility card {
-  @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm;
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-slate-700;
@@ -53,7 +64,7 @@
 @utility td {
   @apply px-4 py-3 text-sm text-slate-700;
 }
-/* Chatbox */
+
 @keyframes chat-pop {
   from {
     opacity: 0;
@@ -67,8 +78,11 @@
 .chat-pop {
   animation: chat-pop 0.18s ease-out;
 }
+
 @keyframes typing-dot {
-  0%, 80%, 100% {
+  0%,
+  80%,
+  100% {
     transform: scale(0.6);
     opacity: 0.4;
   }
@@ -79,4 +93,27 @@
 }
 .typing-dot {
   animation: typing-dot 1.2s infinite ease-in-out;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.fade-up {
+  animation: fade-up 0.7s ease-out both;
+}
+.fade-up-delay-1 {
+  animation-delay: 0.12s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-up,
+  .chat-pop {
+    animation: none;
+  }
 }

@@ -15,7 +15,7 @@ export default function OrderDetailPage() {
 
   return (
     <div>
-      <Link to="/account/orders" className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600">
+      <Link to="/account/orders" className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-ink hover:underline">
         <ArrowLeft size={16} /> Quay lại danh sách đơn hàng
       </Link>
 
@@ -67,7 +67,7 @@ export default function OrderDetailPage() {
               {order.items.map((i) => (
                 <tr key={i.id}>
                   <td className="td">
-                    <Link to={`/products/${i.productId}`} className="font-medium text-slate-800 hover:text-blue-600">
+                    <Link to={`/products/${i.productId}`} className="font-medium text-slate-800 hover:text-ink hover:underline">
                       {i.productName}
                     </Link>
                   </td>

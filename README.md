@@ -52,7 +52,7 @@ FE cũng báo `API chưa có ở backend: GET /api/...` (console/thông báo) kh
 - **Gửi email** (Gmail): bật xác minh 2 bước, tạo *App Password* tại https://myaccount.google.com/apppasswords rồi đặt `MAIL_USERNAME`, `MAIL_PASSWORD` trong `backend/.env`.
   Chưa đặt thì app vẫn chạy bình thường, chỉ ghi log "Chưa cấu hình mail".
 
-Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`.
+Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`; ảnh trang chủ (Unsplash) lưu sẵn trong `frontend/public/images/` để demo không cần mạng.
 
 ## Phân vai (đã làm / việc còn lại)
 
@@ -102,5 +102,5 @@ docs/      api-contract.md (hợp đồng API)
 1. Khi khởi động, `ProductIndexer` biến mỗi sản phẩm đang bán thành một `Document` → embedding (Gemini `gemini-embedding-001`) → `SimpleVectorStore` (lưu file `backend/data/vector-store.json`).
 2. Người dùng hỏi → **Retrieval**: tìm top-K sản phẩm gần nghĩa nhất (`similaritySearch`).
 3. **Augmentation**: ghép danh sách sản phẩm (tên, giá, tồn kho, mô tả) + lịch sử hội thoại vào prompt hệ thống.
-4. **Generation**: Gemini (`gemini-2.5-flash`) trả lời tiếng Việt, chỉ dùng dữ liệu cửa hàng, kèm dòng `IDS:`; backend kiểm tra ID rồi trả về thẻ sản phẩm (xem / thêm vào giỏ ngay trong chat).
+4. **Generation**: Gemini (`gemini-3.5-flash`, đổi bằng `GEMINI_CHAT_MODEL`) trả lời tiếng Việt, chỉ dùng dữ liệu cửa hàng, kèm dòng `IDS:`; backend kiểm tra ID rồi trả về thẻ sản phẩm (xem / thêm vào giỏ ngay trong chat).
 5. Nếu thiếu key hoặc Gemini lỗi → tự động fallback tìm kiếm từ khóa (không phân biệt dấu, hiểu "dưới 30k"); nếu backend tắt → FE tìm cục bộ.

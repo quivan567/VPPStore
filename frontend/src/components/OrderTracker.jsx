@@ -22,10 +22,10 @@ export default function OrderTracker({ status }) {
         const active = i === current && status !== 'COMPLETED'
         return (
           <li key={step} className="relative flex flex-1 flex-col items-center text-center">
-            {i > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${i <= current ? 'bg-blue-600' : 'bg-slate-200'}`} aria-hidden />}
+            {i > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${i <= current ? 'bg-ink' : 'bg-slate-200'}`} aria-hidden />}
             <span
               className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white ${
-                done ? 'bg-blue-600 text-white' : active ? 'bg-blue-100 text-blue-700 ring-blue-100' : 'bg-slate-200 text-slate-500'
+                done ? 'bg-ink text-white' : active ? 'bg-paper text-ink ring-ink/20' : 'bg-slate-200 text-slate-500'
               }`}
             >
               {done ? <Check size={16} /> : i + 1}

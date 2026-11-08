@@ -62,7 +62,7 @@ function BarList({ title, items, empty }) {
                 <span className="font-medium text-slate-900">{i.value}</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100">
-                <div className="h-2 rounded-full bg-blue-500" style={{ width: `${(i.value / max) * 100}%` }} />
+                <div className="h-2 rounded-full bg-ink" style={{ width: `${(i.value / max) * 100}%` }} />
               </div>
             </li>
           ))}
@@ -217,7 +217,7 @@ export default function TrackingPage() {
                   {recent.map((e) => (
                     <tr key={e.id} className="hover:bg-slate-50">
                       <td className="td whitespace-nowrap text-slate-500">{formatDateTime(e.time)}</td>
-                      <td className="td"><span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">{EVENT_LABEL[e.name] ?? e.name}</span></td>
+                      <td className="td"><span className="rounded-full bg-paper px-2.5 py-0.5 text-xs font-medium text-ink">{EVENT_LABEL[e.name] ?? e.name}</span></td>
                       <td className="td max-w-[320px] truncate">{describe(e)}</td>
                       <td className="td font-mono text-xs text-slate-400">{String(e.sessionId).slice(0, 8)}{e.userId ? ` · user #${e.userId}` : ''}</td>
                     </tr>

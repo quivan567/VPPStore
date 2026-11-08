@@ -21,7 +21,7 @@ export default function OrderSuccessPage() {
         <CheckCircle2 className="mx-auto text-emerald-500" size={64} />
         <h1 className="mt-3 text-2xl font-bold text-slate-800">Đặt hàng thành công!</h1>
         <p className="mt-1 text-sm text-slate-500">Cảm ơn bạn đã mua sắm. Chúng tôi sẽ liên hệ xác nhận đơn hàng sớm nhất.</p>
-        <p className="mt-4 inline-block rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-800">
+        <p className="mt-4 inline-block rounded-lg bg-paper px-4 py-2 text-sm text-ink">
           Mã đơn hàng: <strong className="text-base">{order.orderCode}</strong>
         </p>
 

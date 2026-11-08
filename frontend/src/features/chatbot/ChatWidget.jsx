@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, MessageCircle, Plus, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import { Bot, Plus, RotateCcw, Send, Sparkles, X } from 'lucide-react'
 import { chatApi } from '../../api/chat'
 import { localAnswer } from './localSearch'
 import { useCart } from '../../context/CartContext'
@@ -61,7 +61,7 @@ function ProductMiniCard({ product, onNavigate }) {
         <ProductImage product={product} className="h-12 w-12 rounded-lg" emojiSize="text-xl" />
       </Link>
       <div className="min-w-0 flex-1">
-        <Link to={`/products/${product.id}`} onClick={onNavigate} className="line-clamp-2 text-xs font-medium text-slate-800 hover:text-blue-600">
+        <Link to={`/products/${product.id}`} onClick={onNavigate} className="line-clamp-2 text-xs font-medium text-slate-800 hover:text-ink hover:underline">
           {product.name}
         </Link>
         <p className="text-xs font-bold text-red-600">{formatMoney(product.price)}</p>
@@ -70,7 +70,7 @@ function ProductMiniCard({ product, onNavigate }) {
         type="button"
         disabled={busy}
         onClick={() => addItem(product, 1)}
-        className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+        className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-xs font-semibold text-white hover:bg-ink-soft disabled:opacity-60"
         aria-label={`Thêm ${product.name} vào giỏ hàng`}
       >
         <Plus size={14} /> Giỏ
@@ -87,7 +87,7 @@ function ModeBadge({ status }) {
   }
   const m = map[status] ?? { dot: 'bg-slate-300', text: 'Đang kết nối...' }
   return (
-    <span className="flex items-center gap-1.5 text-xs text-blue-100">
+    <span className="flex items-center gap-1.5 text-xs text-white/70">
       <span className={`h-2 w-2 rounded-full ${m.dot}`} /> {m.text}
     </span>
   )
@@ -185,12 +185,12 @@ export default function ChatWidget() {
           className="chat-pop fixed inset-x-3 bottom-3 top-20 z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[600px] sm:max-h-[calc(100vh-7rem)] sm:w-[390px]"
           aria-label="Trợ lý tư vấn AI"
         >
-          <header className="flex items-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3 text-white">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20">
+          <header className="flex items-center gap-3 bg-ink px-4 py-3 text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
               <Bot size={22} />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="font-semibold">Trợ lý VPP Store</p>
+              <p className="font-semibold">Trợ lý AI · VPP Store</p>
               <ModeBadge status={status} />
             </div>
             <button type="button" onClick={reset} className="rounded-lg p-2 hover:bg-white/15" title="Cuộc trò chuyện mới" aria-label="Cuộc trò chuyện mới">
@@ -207,7 +207,7 @@ export default function ChatWidget() {
                 <div className={`max-w-[88%] ${m.role === 'user' ? '' : 'w-full'}`}>
                   <div
                     className={`inline-block rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                      m.role === 'user' ? 'rounded-br-md bg-blue-600 text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800'
+                      m.role === 'user' ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800'
                     }`}
                   >
                     <RichText text={m.text} />
@@ -230,7 +230,7 @@ export default function ChatWidget() {
                     key={s}
                     type="button"
                     onClick={() => send(s)}
-                    className="flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                    className="flex items-center gap-1.5 rounded-full border border-ink/20 bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-paper"
                   >
                     <Sparkles size={12} /> {s}
                   </button>
@@ -271,7 +271,7 @@ export default function ChatWidget() {
               <button
                 type="submit"
                 disabled={!input.trim() || sending}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-white hover:bg-ink-soft disabled:cursor-not-allowed disabled:bg-slate-300"
                 aria-label="Gửi"
               >
                 <Send size={17} />
@@ -287,11 +287,20 @@ export default function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg transition hover:scale-105 sm:bottom-6 sm:right-6"
-        aria-label={open ? 'Đóng trợ lý AI' : 'Mở trợ lý AI'}
+        className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-ink px-4 py-3.5 text-white shadow-[0_16px_40px_-12px_rgba(27,42,74,0.65)] transition hover:scale-[1.03] hover:bg-ink-soft sm:bottom-6 sm:right-6"
+        aria-label={open ? 'Đóng trợ lý AI' : 'Mở chat AI'}
       >
-        {open ? <X size={26} /> : <MessageCircle size={26} />}
-        {!open && <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-blue-400 opacity-30" />}
+        {open ? (
+          <X size={22} />
+        ) : (
+          <>
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
+              <Sparkles size={16} />
+              <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-white/25" />
+            </span>
+            <span className="pr-1 text-sm font-semibold tracking-wide">Chat AI</span>
+          </>
+        )}
       </button>
     </>
   )

@@ -248,7 +248,7 @@ export default function ProductsPage() {
                     <td className="td">
                       <div className="flex items-center gap-3">
                         <ProductImage product={p} className="h-11 w-11 shrink-0 rounded-lg" emojiSize="text-xl" />
-                        <button type="button" onClick={() => setViewing(p)} className="line-clamp-2 max-w-[260px] text-left font-medium text-slate-800 hover:text-blue-600">
+                        <button type="button" onClick={() => setViewing(p)} className="line-clamp-2 max-w-[260px] text-left font-medium text-slate-800 hover:text-ink hover:underline">
                           {p.name}
                         </button>
                       </div>

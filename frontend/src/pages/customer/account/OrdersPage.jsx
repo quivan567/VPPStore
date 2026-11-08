@@ -27,7 +27,7 @@ export default function OrdersPage() {
               key={t.key}
               type="button"
               onClick={() => setFilter(t.key)}
-              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${filter === t.key ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
+              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${filter === t.key ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
             >
               {t.label} ({count})
             </button>
@@ -57,7 +57,7 @@ export default function OrdersPage() {
       ) : (
         <div className="space-y-3">
           {list.map((o) => (
-            <Link key={o.id} to={`/account/orders/${o.id}`} className="card block p-4 transition hover:border-blue-300 hover:shadow-md">
+            <Link key={o.id} to={`/account/orders/${o.id}`} className="card block p-4 transition hover:border-ink/30 hover:shadow-md">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-slate-800">{o.orderCode}</p>
