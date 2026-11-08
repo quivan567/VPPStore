@@ -42,7 +42,7 @@ public class MailService {
         this.shopUrl = shopUrl;
     }
 
-    public boolean isConfigured() {
+    private boolean isConfigured() {
         return !username.isBlank();
     }
 

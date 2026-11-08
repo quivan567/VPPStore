@@ -61,7 +61,7 @@ function ProductMiniCard({ product, onNavigate }) {
         <ProductImage product={product} className="h-12 w-12 rounded-lg" emojiSize="text-xl" />
       </Link>
       <div className="min-w-0 flex-1">
-        <Link to={`/products/${product.id}`} onClick={onNavigate} className="line-clamp-2 text-xs font-medium text-slate-800 hover:text-blue-600">
+        <Link to={`/products/${product.id}`} onClick={onNavigate} className="line-clamp-2 text-xs font-medium text-slate-800 hover:text-ink hover:underline">
           {product.name}
         </Link>
         <p className="text-xs font-bold text-red-600">{formatMoney(product.price)}</p>
@@ -87,7 +87,7 @@ function ModeBadge({ status }) {
   }
   const m = map[status] ?? { dot: 'bg-slate-300', text: 'Đang kết nối...' }
   return (
-    <span className="flex items-center gap-1.5 text-xs text-blue-100">
+    <span className="flex items-center gap-1.5 text-xs text-white/70">
       <span className={`h-2 w-2 rounded-full ${m.dot}`} /> {m.text}
     </span>
   )

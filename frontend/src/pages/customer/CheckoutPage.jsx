@@ -98,8 +98,8 @@ export default function CheckoutPage() {
 
           <section className="card p-5">
             <h2 className="mb-3 text-base font-semibold text-slate-800">Phương thức thanh toán</h2>
-            <div className="flex items-center gap-3 rounded-xl border-2 border-blue-600 bg-blue-50 p-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-white">
+            <div className="flex items-center gap-3 rounded-xl border-2 border-ink bg-paper p-4">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
                 <Banknote size={20} />
               </span>
               <div>

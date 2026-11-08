@@ -61,7 +61,7 @@ export default function CartPage() {
               </Link>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex items-start justify-between gap-2">
-                  <Link to={`/products/${item.productId}`} className="line-clamp-2 text-sm font-medium text-slate-800 hover:text-blue-600">
+                  <Link to={`/products/${item.productId}`} className="line-clamp-2 text-sm font-medium text-slate-800 hover:text-ink hover:underline">
                     {item.name}
                   </Link>
                   <button

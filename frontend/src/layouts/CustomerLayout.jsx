@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ClipboardList,
-  Heart,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -53,7 +52,7 @@ function SearchBox({ className = '', onDone }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Tìm kiếm sổ tay, bút, giấy..."
-        className="input w-full border-slate-200 bg-paper/70 py-2.5 pl-11 pr-4"
+        className="input w-full rounded-full border-slate-200 bg-paper/70 py-2.5 pl-11 pr-4"
         aria-label="Tìm kiếm sản phẩm"
       />
     </form>
@@ -74,14 +73,15 @@ function AccountMenu() {
 
   if (!user) {
     return (
-      <Link
-        to="/login"
-        className="rounded-full p-2 text-ink transition hover:bg-paper"
-        aria-label="Đăng nhập"
-        title="Tài khoản"
-      >
-        <UserIcon size={20} strokeWidth={1.7} />
-      </Link>
+      <div className="flex items-center gap-1">
+        <Link to="/register" className="hidden rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition hover:text-ink md:inline-flex">
+          Đăng ký
+        </Link>
+        <Link to="/login" className="btn-primary rounded-md px-3 py-2 sm:px-4" aria-label="Đăng nhập">
+          <UserIcon size={17} strokeWidth={1.8} />
+          <span className="hidden sm:inline">Đăng nhập</span>
+        </Link>
+      </div>
     )
   }
 
@@ -146,7 +146,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md">
       <div className="bg-ink px-4 py-2 text-center text-xs text-white/90 sm:text-sm">
-        Miễn phí giao hàng cho đơn từ 300.000đ · Mở hộp kiểm tra trước khi thanh toán
+        Thanh toán khi nhận hàng (COD) · Mở hộp kiểm tra trước khi thanh toán
       </div>
 
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4">
@@ -159,22 +159,14 @@ function Header() {
 
         <SearchBox className="hidden w-full max-w-xl lg:block" />
 
-        <div className="flex flex-1 items-center justify-end gap-1">
-          <AccountMenu />
-          <button
-            type="button"
-            onClick={() => toast('Tính năng yêu thích sẽ sớm ra mắt', { icon: '♡' })}
-            className="rounded-full p-2 text-ink transition hover:bg-paper"
-            aria-label="Yêu thích"
-          >
-            <Heart size={20} strokeWidth={1.7} />
-          </button>
+        <div className="flex flex-1 items-center justify-end gap-2">
           <Link to="/cart" className="relative rounded-full p-2 text-ink transition hover:bg-paper" aria-label={`Giỏ hàng (${cart.totalQuantity} sản phẩm)`}>
             <ShoppingBag size={20} strokeWidth={1.7} />
             <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold text-white">
               {cart.totalQuantity > 99 ? '99+' : cart.totalQuantity}
             </span>
           </Link>
+          <AccountMenu />
         </div>
       </div>
 
@@ -196,9 +188,9 @@ function Header() {
                 {c.name}
               </Link>
             ))}
-            <a href="#about" className="whitespace-nowrap py-3 text-sm text-slate-600 transition hover:text-ink">
+            <Link to="/#about" className="whitespace-nowrap py-3 text-sm text-slate-600 transition hover:text-ink">
               Về {SHOP_NAME}
-            </a>
+            </Link>
           </div>
           <a href="#store-location" className="flex items-center gap-1.5 py-3 text-sm text-slate-500 transition hover:text-ink">
             <MapPin size={15} /> Vị trí cửa hàng
@@ -247,42 +239,10 @@ function Header() {
 }
 
 function Footer() {
-  const [email, setEmail] = useState('')
-
   return (
     <footer className="mt-0">
-      <div className="bg-mist">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-10 sm:flex-row">
-          <div>
-            <h3 className="font-display text-2xl font-semibold text-ink">Nhận cảm hứng mỗi tuần</h3>
-            <p className="mt-1 text-sm text-slate-600">Gợi ý sản phẩm, mẹo sắp xếp bàn học và ưu đãi sớm.</p>
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!email.trim()) return
-              toast.success('Cảm ơn bạn đã đăng ký!')
-              setEmail('')
-            }}
-            className="flex w-full max-w-md gap-2"
-          >
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email của bạn"
-              className="input flex-1 rounded-md"
-            />
-            <button type="submit" className="btn-primary shrink-0 rounded-md px-5">
-              Đăng ký
-            </button>
-          </form>
-        </div>
-      </div>
-
       <div className="bg-ink text-white">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-3">
           <div id="store-location">
             <Logo light />
             <p className="mt-3 text-sm leading-relaxed text-white/70">
@@ -304,9 +264,9 @@ function Footer() {
             <h3 className="mb-3 text-sm font-semibold tracking-wide text-white">Về {SHOP_NAME}</h3>
             <ul className="space-y-2 text-sm text-white/65">
               <li>
-                <a href="#about" className="hover:text-white">
+                <Link to="/#about" className="hover:text-white">
                   Câu chuyện thương hiệu
-                </a>
+                </Link>
               </li>
               <li>
                 <Link to="/products" className="hover:text-white">
@@ -329,13 +289,6 @@ function Footer() {
               <li>Hỗ trợ chọn sản phẩm qua AI</li>
             </ul>
           </div>
-          <div>
-            <h3 className="mb-3 text-sm font-semibold tracking-wide text-white">Kết nối</h3>
-            <p className="text-sm text-white/65">Theo dõi để nhận cảm hứng bàn học và góc làm việc mới mỗi tuần.</p>
-            <div className="mt-4 rounded-xl border border-white/15 bg-white/5 p-4 text-sm text-white/80">
-              Instagram · Facebook · TikTok
-            </div>
-          </div>
         </div>
         <div className="border-t border-white/10 py-4 text-center text-xs text-white/45">
           © {new Date().getFullYear()} {SHOP_NAME}. Đồ án môn Lập trình Web Java.
@@ -350,7 +303,7 @@ export default function CustomerLayout() {
   const isHome = pathname === '/'
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="storefront flex min-h-screen flex-col">
       <Header />
       <main className={isHome ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6'}>
         <Outlet />

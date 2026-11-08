@@ -152,7 +152,7 @@ export default function UsersPage() {
                 {items.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50">
                     <td className="td text-slate-500">#{u.id}</td>
-                    <td className="td font-medium text-slate-800">{u.fullName}{u.id === me?.id && <span className="ml-1 text-xs text-blue-600">(bạn)</span>}</td>
+                    <td className="td font-medium text-slate-800">{u.fullName}{u.id === me?.id && <span className="ml-1 text-xs text-ink">(bạn)</span>}</td>
                     <td className="td">{u.email}</td>
                     <td className="td">{u.phone || '—'}</td>
                     <td className="td">{roleLabel(u.role)}</td>

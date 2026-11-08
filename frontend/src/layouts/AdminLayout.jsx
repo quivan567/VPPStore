@@ -16,12 +16,12 @@ const NAV = [
 function Sidebar({ onNavigate }) {
   const linkCls = ({ isActive }) =>
     `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-      isActive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+      isActive ? 'bg-ink text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
     }`
   return (
     <div className="flex h-full flex-col bg-slate-900 px-3 py-4">
       <Link to="/admin" className="mb-6 flex items-center gap-2 px-2" onClick={onNavigate}>
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-white">
           <PenLine size={20} />
         </span>
         <div className="leading-tight">
@@ -80,7 +80,7 @@ export default function AdminLayout() {
               <p className="text-sm font-semibold text-slate-800">{user?.fullName}</p>
               <p className="text-xs text-slate-500">{user?.email}</p>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-paper text-sm font-bold text-ink">
               {user?.fullName?.trim().charAt(0).toUpperCase()}
             </span>
             <button type="button" onClick={handleLogout} className="btn-secondary btn-sm" aria-label="Đăng xuất">

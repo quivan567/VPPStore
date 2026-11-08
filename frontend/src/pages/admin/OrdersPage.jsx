@@ -59,7 +59,7 @@ export default function OrdersPage() {
                 {items.map((o) => (
                   <tr key={o.id} className="hover:bg-slate-50">
                     <td className="td font-semibold text-slate-800">
-                      <Link to={`/admin/orders/${o.id}`} className="hover:text-blue-600">{o.orderCode}</Link>
+                      <Link to={`/admin/orders/${o.id}`} className="hover:text-ink hover:underline">{o.orderCode}</Link>
                     </td>
                     <td className="td whitespace-nowrap">{formatDateTime(o.orderDate)}</td>
                     <td className="td">
