@@ -1,0 +1,71 @@
+// Tat ca loi goi API tap trung tai day. Hop dong chi tiet: docs/api-contract.md
+// Thanh vien lam backend chi can dam bao endpoint tra ve dung dinh dang; khong phai sua code giao dien.
+import api from './client'
+
+const data = (p) => p.then((r) => r.data)
+
+export const authApi = {
+  register: (payload) => data(api.post('/api/auth/register', payload)),
+  login: (payload) => data(api.post('/api/auth/login', payload)),
+  logout: () => data(api.post('/api/auth/logout')),
+  me: () => data(api.get('/api/auth/me')),
+}
+
+export const profileApi = {
+  get: () => data(api.get('/api/users/me')),
+  update: (payload) => data(api.put('/api/users/me', payload)),
+}
+
+export const catalogApi = {
+  products: (params) => data(api.get('/api/products', { params })),
+  product: (id) => data(api.get(`/api/products/${id}`)),
+  categories: () => data(api.get('/api/categories')),
+}
+
+export const cartApi = {
+  get: () => data(api.get('/api/cart')),
+  add: (productId, quantity = 1) => data(api.post('/api/cart/items', { productId, quantity })),
+  update: (productId, quantity) => data(api.patch(`/api/cart/items/${productId}`, { quantity })),
+  remove: (productId) => data(api.delete(`/api/cart/items/${productId}`)),
+  clear: () => data(api.delete('/api/cart')),
+}
+
+export const orderApi = {
+  checkout: (payload) => data(api.post('/api/orders/checkout', payload)),
+  myOrders: () => data(api.get('/api/orders/my')),
+  myOrder: (id) => data(api.get(`/api/orders/my/${id}`)),
+}
+
+export const adminApi = {
+  dashboard: () => data(api.get('/api/admin/dashboard')),
+
+  trackingSummary: (params) => data(api.get('/api/admin/tracking/summary', { params })),
+  trackingEvents: (params) => data(api.get('/api/admin/tracking/events', { params })),
+  trackingDemo: () => data(api.post('/api/admin/tracking/demo')),
+  trackingClear: () => data(api.delete('/api/admin/tracking')),
+
+  products: (params) => data(api.get('/api/admin/products', { params })),
+  product: (id) => data(api.get(`/api/admin/products/${id}`)),
+  createProduct: (payload) => data(api.post('/api/admin/products', payload)),
+  updateProduct: (id, payload) => data(api.put(`/api/admin/products/${id}`, payload)),
+  setProductStatus: (id, status) => data(api.patch(`/api/admin/products/${id}/status`, { status })),
+  deleteProduct: (id) => data(api.delete(`/api/admin/products/${id}`)),
+
+  categories: (params) => data(api.get('/api/admin/categories', { params })),
+  category: (id) => data(api.get(`/api/admin/categories/${id}`)),
+  createCategory: (payload) => data(api.post('/api/admin/categories', payload)),
+  updateCategory: (id, payload) => data(api.put(`/api/admin/categories/${id}`, payload)),
+  setCategoryStatus: (id, status) => data(api.patch(`/api/admin/categories/${id}/status`, { status })),
+  deleteCategory: (id) => data(api.delete(`/api/admin/categories/${id}`)),
+
+  users: (params) => data(api.get('/api/admin/users', { params })),
+  user: (id) => data(api.get(`/api/admin/users/${id}`)),
+  updateUser: (id, payload) => data(api.put(`/api/admin/users/${id}`, payload)),
+  deleteUser: (id) => data(api.delete(`/api/admin/users/${id}`)),
+
+  orders: (params) => data(api.get('/api/admin/orders', { params })),
+  order: (id) => data(api.get(`/api/admin/orders/${id}`)),
+  setOrderStatus: (id, orderStatus) => data(api.patch(`/api/admin/orders/${id}/status`, { orderStatus })),
+  updateOrderItem: (orderId, itemId, quantity) =>
+    data(api.patch(`/api/admin/orders/${orderId}/items/${itemId}`, { quantity })),
+}

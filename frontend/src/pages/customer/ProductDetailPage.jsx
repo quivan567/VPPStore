@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ChevronRight, ShoppingBag, ShoppingCart } from 'lucide-react'
+import { catalogApi } from '../../api'
+import { useAsync } from '../../components/useAsync'
+import { useCart } from '../../context/CartContext'
+import ProductImage from '../../components/ProductImage'
+import ProductCard from '../../components/ProductCard'
+import { EmptyState, ErrorState, QuantityInput, Spinner } from '../../components/ui'
+import { formatMoney } from '../../utils/format'
+import { trackEvent } from '../../utils/tracking'
+
+export default function ProductDetailPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { addItem, busy, cart } = useCart()
+  const [qty, setQty] = useState(1)
+
+  const { data: product, loading, error, reload } = useAsync(() => catalogApi.product(id), [id])
+  const related = useAsync(
+    () => (product ? catalogApi.products({ categoryId: product.categoryId, size: 5 }) : Promise.resolve(null)),
+    [product?.categoryId],
+  )
+
+  useEffect(() => {
+    setQty(1)
+    window.scrollTo({ top: 0 })
+  }, [id])
+
+  useEffect(() => {
+    if (product) trackEvent('view_product', { productId: product.id, name: product.name })
+  }, [product])
+
+  if (loading) return <Spinner className="py-24" label="Đang tải sản phẩm..." />
+  if (error || !product) {
+    return (
+      <div className="card">
+        {error && !error.includes('Không tìm thấy') ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Không tìm thấy sản phẩm"
+            description="Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."
+            action={
+              <Link to="/products" className="btn-primary">
+                Xem sản phẩm khác
+              </Link>
+            }
+          />
+        )}
+      </div>
+    )
+  }
+
+  const inCart = cart.items.find((i) => i.productId === product.id)?.quantity ?? 0
+  const available = Math.max(product.quantity - inCart, 0)
+  const soldOut = product.quantity <= 0
+  const relatedItems = (related.data?.content ?? []).filter((p) => p.id !== product.id).slice(0, 4)
+
+  const add = async () => {
+    const ok = await addItem(product, qty)
+    if (ok) setQty(1)
+    return ok
+  }
+  const buyNow = async () => {
+    if (await add()) navigate('/cart')
+  }
+
+  return (
+    <div>
+      <nav className="mb-4 flex flex-wrap items-center gap-1 text-sm text-slate-500" aria-label="Breadcrumb">
+        <Link to="/" className="hover:text-blue-600">Trang chủ</Link>
+        <ChevronRight size={14} />
+        <Link to="/products" className="hover:text-blue-600">Sản phẩm</Link>
+        <ChevronRight size={14} />
+        <Link to={`/products?categoryId=${product.categoryId}`} className="hover:text-blue-600">{product.categoryName}</Link>
+        <ChevronRight size={14} />
+        <span className="line-clamp-1 text-slate-700">{product.name}</span>
+      </nav>
+
+      <div className="card grid gap-8 p-4 sm:p-6 md:grid-cols-2">
+        <ProductImage product={product} className="aspect-square rounded-xl" emojiSize="text-8xl" />
+        <div className="flex flex-col">
+          <Link to={`/products?categoryId=${product.categoryId}`} className="text-sm font-medium text-blue-600 hover:underline">
+            {product.categoryName}
+          </Link>
+          <h1 className="mt-1 text-2xl font-bold text-slate-800">{product.name}</h1>
+          <p className="mt-0.5 text-xs text-slate-400">Mã sản phẩm: SP{String(product.id).padStart(4, '0')}</p>
+
+          <p className="mt-4 text-3xl font-extrabold text-red-600">{formatMoney(product.price)}</p>
+
+          <p className="mt-3 text-sm">
+            {soldOut ? (
+              <span className="font-semibold text-red-600">Hết hàng</span>
+            ) : (
+              <span className="text-slate-600">
+                Còn <strong className="text-emerald-600">{product.quantity}</strong> sản phẩm trong kho
+              </span>
+            )}
+          </p>
+
+          <div className="mt-5 flex items-center gap-4">
+            <span className="text-sm font-medium text-slate-700">Số lượng</span>
+            <QuantityInput value={qty} min={1} max={Math.max(available, 1)} onChange={setQty} disabled={soldOut || available === 0} />
+          </div>
+          {inCart > 0 && <p className="mt-2 text-xs text-slate-500">Bạn đã có {inCart} sản phẩm này trong giỏ hàng.</p>}
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" className="btn-secondary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy} onClick={add}>
+              <ShoppingCart size={18} /> Thêm vào giỏ
+            </button>
+            <button type="button" className="btn-primary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy} onClick={buyNow}>
+              Mua ngay
+            </button>
+          </div>
+
+          <div className="mt-6 border-t border-slate-100 pt-4">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Mô tả sản phẩm</h2>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{product.description || 'Chưa có mô tả cho sản phẩm này.'}</p>
+          </div>
+        </div>
+      </div>
+
+      {relatedItems.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-4 text-xl font-bold text-slate-800">Sản phẩm cùng loại</h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {relatedItems.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

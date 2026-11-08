@@ -1,0 +1,171 @@
+# Hợp đồng API (API contract) – VPP Store
+
+Đây là **nguồn sự thật** giữa FE và BE. FE đã hoàn thiện và gọi backend thật; backend chỉ cần **cài đặt đúng các endpoint**
+bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thiếu: `node scripts/check-api.mjs`.
+
+## Quy ước chung
+
+- Base path `/api`, JSON UTF-8. Xác thực bằng **HttpSession** (cookie `JSESSIONID`), FE gọi với `withCredentials`.
+- Thời gian: ISO-8601 (`2026-11-01T09:15:00`). Tiền: số nguyên VND (BigDecimal trả ra số).
+- Lỗi luôn có dạng: `{ "message": "Thông báo tiếng Việt", "errors": { "tenTruong": "..." } }` (`errors` có thể không có).
+  - 400: dữ liệu sai · 401: chưa đăng nhập · 403: không đủ quyền / tài khoản bị khóa · 404: không tìm thấy · 409: xung đột (trùng email, ràng buộc xóa).
+- Phân trang (0-based): `?page=0&size=12` → `{ content, page, size, totalElements, totalPages }`.
+- Phân quyền (BE **bắt buộc** tự kiểm tra, FE chỉ ẩn/hiện):
+  - `/api/auth/**`, `GET /api/products/**`, `GET /api/categories`, `/api/cart/**`, `/api/chat/**`: công khai (cart theo Session).
+  - `/api/users/me`, `/api/orders/**`: đăng nhập (CUSTOMER hoặc ADMIN).
+  - `/api/admin/**`: chỉ `ADMIN`.
+
+## Đối tượng
+
+```jsonc
+// User (KHÔNG BAO GIỜ trả password)
+{ "id": 2, "fullName": "Nguyễn Văn An", "email": "an@gmail.com", "phone": "0912345678",
+  "address": "...", "role": "CUSTOMER" /* | ADMIN */, "status": true, "createdAt": "..." }
+
+// Product  (imageUrl: link https://... hoặc đường dẫn nội bộ như "/products/p01.svg"; null = FE hiện biểu tượng theo loại.
+//           Chỉ lưu CHUỖI đường dẫn, không upload file. 32 ảnh minh họa nằm ở frontend/public/products/)
+{ "id": 1, "name": "...", "description": "...", "price": 5000, "quantity": 200,
+  "imageUrl": "/products/p01.svg", "status": true, "categoryId": 1, "categoryName": "Bút viết" }
+
+// Category
+{ "id": 1, "name": "Bút viết", "description": "...", "status": true }   // admin có thêm "productCount"
+
+// Order
+{ "id": 1, "orderCode": "VPP-20261101-0001", "userId": 2, "recipientName": "...", "phone": "...",
+  "shippingAddress": "...", "note": "...", "orderDate": "...", "totalAmount": 95000,
+  "paymentMethod": "COD", "paymentStatus": "UNPAID|PAID",
+  "orderStatus": "PENDING|CONFIRMED|SHIPPING|COMPLETED|CANCELLED", "totalQuantity": 12,
+  "items": [ { "id": 1, "productId": 1, "productName": "...", "unitPrice": 5000, "quantity": 10, "subtotal": 50000 } ],
+  "customerName": "...", "customerEmail": "..." /* chỉ ở API admin */ }
+
+// Cart (lưu HttpSession)
+{ "items": [ { "productId": 1, "name": "...", "imageUrl": null, "categoryName": "...",
+               "unitPrice": 5000, "quantity": 2, "stock": 200, "subtotal": 10000 } ],
+  "totalQuantity": 2, "totalAmount": 10000 }
+```
+
+## 1. Xác thực & hồ sơ
+
+| Method | Path | Body / Query | Trả về | Ghi chú |
+|---|---|---|---|---|
+| POST | `/api/auth/register` | `{fullName,email,phone?,password}` | 201 `{user}` | Email duy nhất (409). Mật khẩu ≥ 6 ký tự, băm BCrypt. Đã có: gửi email chào mừng (mail/MailListener, nghe UserRegisteredEvent). |
+| POST | `/api/auth/login` | `{email,password}` | `{user}` | 401 sai thông tin, 403 tài khoản khóa. Tạo session. |
+| POST | `/api/auth/logout` | – | 204 | Hủy session. |
+| GET | `/api/auth/me` | – | `{user}` | 401 nếu chưa đăng nhập (FE dùng để khôi phục phiên). |
+| GET | `/api/users/me` | – | User | |
+| PUT | `/api/users/me` | `{fullName,email,phone,address}` | User | Email mới không được trùng (409). |
+
+## 2. Danh mục & sản phẩm (công khai) – ĐÃ CÓ SẴN trong backend
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/products?q&categoryId&sort&page&size` | `sort`: `newest`(mặc định)`|price_asc|price_desc|name`. Chỉ trả sản phẩm `status=true` và loại `status=true`. |
+| GET | `/api/products/{id}` | 404 nếu ẩn/không tồn tại. |
+| GET | `/api/categories` | Chỉ loại `status=true`. |
+
+## 3. Giỏ hàng (HttpSession, không cần đăng nhập)
+
+| Method | Path | Body | Ghi chú |
+|---|---|---|---|
+| GET | `/api/cart` | – | Trả Cart. Bỏ qua sản phẩm đã ẩn. |
+| POST | `/api/cart/items` | `{productId,quantity}` | Cộng dồn; 400 nếu vượt tồn kho/hết hàng. |
+| PATCH | `/api/cart/items/{productId}` | `{quantity}` | quantity ≥ 1 và ≤ tồn kho. |
+| DELETE | `/api/cart/items/{productId}` | – | Xóa 1 dòng. |
+| DELETE | `/api/cart` | – | Xóa toàn bộ giỏ. |
+
+Tất cả trả về **Cart** mới nhất.
+
+## 4. Đơn hàng (khách – cần đăng nhập)
+
+| Method | Path | Body | Ghi chú |
+|---|---|---|---|
+| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?}` | 201 Order. Giỏ rỗng → 400. `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (COD, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
+| GET | `/api/orders/my` | – | Mảng Order của chính mình, mới nhất trước. |
+| GET | `/api/orders/my/{id}` | – | Chỉ đơn của mình (404 nếu của người khác). |
+
+## 5. Quản trị (`ADMIN`)
+
+### Dashboard
+`GET /api/admin/dashboard` →
+```json
+{ "totalProducts":32,"totalCategories":5,"totalUsers":2,"totalOrders":5,"pendingOrders":2,"revenue":95000,
+  "revenueLast7Days":[{"date":"2026-11-06","revenue":35000}],
+  "ordersByStatus":{"PENDING":2,"COMPLETED":1},
+  "lowStockProducts":[Product],"recentOrders":[Order] }
+```
+(`totalUsers` = số khách hàng; `revenue` = tổng đơn `COMPLETED`; doanh thu 7 ngày không tính đơn hủy.)
+
+### Sản phẩm
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/admin/products?q&categoryId&status&page&size` | Gồm cả sản phẩm ẩn. `q` tìm theo tên hoặc id. |
+| GET | `/api/admin/products/{id}` | |
+| POST | `/api/admin/products` | `{name,description,price,quantity,imageUrl,categoryId,status}` → 201. Validate: tên bắt buộc, price > 0, quantity ≥ 0 (nguyên), loại tồn tại. |
+| PUT | `/api/admin/products/{id}` | Cùng body. |
+| PATCH | `/api/admin/products/{id}/status` | `{status:boolean}` (ẩn/hiện). |
+| DELETE | `/api/admin/products/{id}` | 204. **409** nếu sản phẩm đã nằm trong đơn hàng nào. |
+
+> Sau khi tạo/sửa/xóa/ẩn sản phẩm, gọi `ProductIndexer.reindexAsync()` để chatbot cập nhật dữ liệu RAG.
+
+### Loại sản phẩm
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/admin/categories?q` | **Mảng** (không phân trang), kèm `productCount`. |
+| GET | `/api/admin/categories/{id}` | |
+| POST / PUT | `/api/admin/categories[/{id}]` | `{name,description,status?}`; tên duy nhất (409). |
+| PATCH | `/api/admin/categories/{id}/status` | `{status}` |
+| DELETE | `/api/admin/categories/{id}` | **409** nếu còn sản phẩm. |
+
+### Tài khoản
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/admin/users?q&role&page&size` | Tìm theo tên/email/sđt; có `orderCount`. Không trả mật khẩu. |
+| GET | `/api/admin/users/{id}` | |
+| PUT | `/api/admin/users/{id}` | `{fullName,phone,address,status}`; không được khóa chính mình. |
+| DELETE | `/api/admin/users/{id}` | 204. **409** nếu đã có đơn hàng; không được xóa chính mình (400). |
+
+### Đơn hàng
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/admin/orders?q&status&page&size` | Sắp xếp theo ngày đặt mới nhất. `q`: mã đơn/tên/sđt/email. Order có `customerName/customerEmail`. |
+| GET | `/api/admin/orders/{id}` | Chi tiết: khách, sản phẩm, số lượng, đơn giá, tổng tiền. |
+| PATCH | `/api/admin/orders/{id}/status` | `{orderStatus}`. Chuyển hợp lệ: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→SHIPPING\|CANCELLED`, `SHIPPING→COMPLETED\|CANCELLED`; sai → 400. Hủy: **hoàn tồn kho**. `COMPLETED` → `paymentStatus=PAID`. |
+| PATCH | `/api/admin/orders/{id}/items/{itemId}` | `{quantity}` ≥ 1. Chỉ khi `PENDING/CONFIRMED`; điều chỉnh tồn kho theo chênh lệch; tính lại `subtotal` và `totalAmount`. |
+
+## 6. User Tracking – ĐÃ CÓ SẴN trong backend
+
+FE gửi **mỗi sự kiện** bằng `navigator.sendBeacon` (mặc định `/api/tracking`; đặt `VITE_TRACKING_ENDPOINT` rỗng để tắt). Backend lưu vào bảng `tracking_events`.
+Không ghi sự kiện trong khu vực `/admin`.
+
+| Method | Path | Quyền | Ghi chú |
+|---|---|---|---|
+| POST | `/api/tracking` | công khai | Luôn **204**. Tên sự kiện lạ / dữ liệu sai bị bỏ qua. `userId` lấy từ session (không tin client). |
+| GET | `/api/admin/tracking/summary?days=0` | ADMIN | Thống kê; `days` = số ngày gần đây (0 = tất cả). |
+| GET | `/api/admin/tracking/events?name=&size=50` | ADMIN | Sự kiện mới nhất (tối đa 200), lọc theo `name`. |
+| POST | `/api/admin/tracking/demo` | ADMIN | Tạo ~350 sự kiện giả lập trong 7 ngày → `{created}`. |
+| DELETE | `/api/admin/tracking` | ADMIN | Xóa toàn bộ sự kiện → 204. |
+
+Body `POST /api/tracking` (các trường khác như `id`, `time`, `userId` được bỏ qua):
+```json
+{ "name": "view_product", "props": { "productId": 5, "name": "..." }, "path": "/products/5", "sessionId": "uuid" }
+```
+`name` hợp lệ: `page_view`, `search`, `search_results`, `view_product`, `add_to_cart`, `purchase`, `chat_open`,
+`chat_message`, `login`, `register`, `logout`. `props` tối đa 2000 ký tự JSON (quá dài thì bỏ `props`).
+
+`GET /api/admin/tracking/summary` →
+```json
+{ "days": 7, "total": 356, "sessions": 43, "pageViews": 151, "views": 103, "carts": 29, "purchases": 8,
+  "searches": 23, "chatMessages": 12, "conversion": 7.8,
+  "topProducts": [{"label":"Bút gel ...","value":8}], "topSearches": [{"label":"giấy a4","value":6}],
+  "topPages": [{"label":"/products/:id","value":103}] }
+```
+(`conversion` = purchase / view_product × 100, làm tròn 1 chữ số; top-8 mỗi danh sách; trang gộp `/products/12` → `/products/:id`.)
+`GET .../events` → mảng `{ id, name, props:{}, path, sessionId, userId|null, time }`.
+
+## 7. Chatbot AI (ĐÃ HOÀN THIỆN – không cần sửa)
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| POST | `/api/chat` | `{message (≤500 ký tự), conversationId?}` → `{conversationId, reply, products:[{id,name,price,imageUrl,categoryName}], mode:"ai"\|"fallback"}` |
+| GET | `/api/chat/status` | `{aiConfigured, ready, indexedProducts, lastError}` (`ready=true` khi đã lập chỉ mục RAG xong) |
+| DELETE | `/api/chat/{conversationId}` | Xóa lịch sử hội thoại. |

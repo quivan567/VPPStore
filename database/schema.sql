@@ -1,0 +1,94 @@
+-- MariaDB schema - Website ban van phong pham (6 bang, chi thanh toan COD, gio hang luu Session nen KHONG co bang cart)
+-- Chay (PowerShell, tu thu muc goc du an):
+--   mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
+--   mysql -u root -p --default-character-set=utf8mb4 stationery -e "source database/seed.sql"
+-- Luu y: backend dung JPA ddl-auto=update nen cung tu tao bang; file nay la tai lieu thiet ke / dung de tao DB thu cong.
+
+CREATE DATABASE IF NOT EXISTS stationery CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE stationery;
+
+CREATE TABLE IF NOT EXISTS users (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    full_name   VARCHAR(100) NOT NULL,
+    email       VARCHAR(150) NOT NULL UNIQUE,
+    password    VARCHAR(100) NOT NULL COMMENT 'BCrypt',
+    phone       VARCHAR(15),
+    address     VARCHAR(255),
+    role        VARCHAR(20)  NOT NULL DEFAULT 'CUSTOMER' COMMENT 'CUSTOMER | ADMIN',
+    status      BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(100) NOT NULL UNIQUE,
+    description VARCHAR(500),
+    status      BOOLEAN      NOT NULL DEFAULT TRUE COMMENT 'TRUE = hien thi, FALSE = an',
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS products (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    category_id BIGINT        NOT NULL,
+    name        VARCHAR(200)  NOT NULL,
+    description VARCHAR(2000),
+    price       DECIMAL(12,0) NOT NULL,
+    quantity    INT           NOT NULL DEFAULT 0 COMMENT 'ton kho',
+    image_url   VARCHAR(500),
+    status      BOOLEAN       NOT NULL DEFAULT TRUE COMMENT 'TRUE = dang ban, FALSE = an',
+    created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id),
+    INDEX idx_products_category (category_id),
+    INDEX idx_products_name (name)
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id          BIGINT        NOT NULL,
+    order_code       VARCHAR(30)   NOT NULL UNIQUE,
+    recipient_name   VARCHAR(100)  NOT NULL,
+    phone            VARCHAR(15)   NOT NULL,
+    shipping_address VARCHAR(255)  NOT NULL,
+    note             VARCHAR(500),
+    order_date       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total_amount     DECIMAL(12,0) NOT NULL DEFAULT 0,
+    payment_method   VARCHAR(20)   NOT NULL DEFAULT 'COD',
+    payment_status   VARCHAR(20)   NOT NULL DEFAULT 'UNPAID' COMMENT 'UNPAID | PAID',
+    order_status     VARCHAR(30)   NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING | CONFIRMED | SHIPPING | COMPLETED | CANCELLED',
+    created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users (id),
+    INDEX idx_orders_user (user_id),
+    INDEX idx_orders_date (order_date)
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id     BIGINT        NOT NULL,
+    product_id   BIGINT        NOT NULL,
+    product_name VARCHAR(200)  NOT NULL COMMENT 'ten tai thoi diem mua',
+    unit_price   DECIMAL(12,0) NOT NULL COMMENT 'gia tai thoi diem mua',
+    quantity     INT           NOT NULL,
+    subtotal     DECIMAL(12,0) NOT NULL,
+    CONSTRAINT fk_items_order   FOREIGN KEY (order_id)   REFERENCES orders (id) ON DELETE CASCADE,
+    CONSTRAINT fk_items_product FOREIGN KEY (product_id) REFERENCES products (id),
+    INDEX idx_items_order (order_id),
+    INDEX idx_items_product (product_id)
+);
+
+-- User Tracking: moi dong la 1 su kien hanh vi (FE gui POST /api/tracking). user_id NULL = khach.
+CREATE TABLE IF NOT EXISTS tracking_events (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    event_name  VARCHAR(50)   NOT NULL COMMENT 'page_view | search | search_results | view_product | add_to_cart | purchase | chat_open | chat_message | login | register | logout',
+    label       VARCHAR(255)  COMMENT 'nhan thong ke nhanh: ten san pham / tu khoa / duong dan da gop /:id',
+    page_path   VARCHAR(255)  NOT NULL,
+    props       VARCHAR(2000) COMMENT 'JSON du lieu kem theo',
+    session_id  VARCHAR(64)   NOT NULL,
+    user_id     BIGINT,
+    created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_tracking_name_time (event_name, created_at),
+    INDEX idx_tracking_created (created_at)
+);
