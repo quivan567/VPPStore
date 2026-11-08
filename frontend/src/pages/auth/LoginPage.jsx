@@ -66,13 +66,13 @@ export default function LoginPage() {
       footer={
         <>
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-semibold text-blue-600 hover:underline">
+          <Link to="/register" className="font-semibold text-ink hover:underline">
             Đăng ký ngay
           </Link>
         </>
       }
     >
-      {notice && <p className="mb-4 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700">{notice}</p>}
+      {notice && <p className="mb-4 rounded-lg bg-paper px-3 py-2 text-sm text-ink">{notice}</p>}
       {location.state?.registered && (
         <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Đăng ký thành công! Hãy đăng nhập để tiếp tục.</p>
       )}

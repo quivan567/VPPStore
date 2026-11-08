@@ -61,7 +61,7 @@ export default function DashboardPage() {
               <div key={x.date} className="flex flex-1 flex-col items-center justify-end gap-1">
                 <span className="text-[10px] text-slate-500">{x.revenue ? `${Math.round(x.revenue / 1000)}k` : ''}</span>
                 <div
-                  className="w-full rounded-t-md bg-gradient-to-t from-blue-600 to-blue-400 transition-all"
+                  className="w-full rounded-t-md bg-gradient-to-t from-ink to-ink-soft transition-all"
                   style={{ height: `${Math.max((x.revenue / maxRev) * 140, x.revenue ? 4 : 2)}px`, opacity: x.revenue ? 1 : 0.25 }}
                   title={`${formatDate(x.date)}: ${formatMoney(x.revenue)}`}
                 />
@@ -83,7 +83,7 @@ export default function DashboardPage() {
                     <span className="font-semibold">{count}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full bg-blue-500" style={{ width: `${(count / totalOrders) * 100}%` }} />
+                    <div className="h-full rounded-full bg-ink" style={{ width: `${(count / totalOrders) * 100}%` }} />
                   </div>
                 </li>
               )
@@ -96,7 +96,7 @@ export default function DashboardPage() {
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="text-base font-semibold text-slate-800">Đơn hàng mới nhất</h2>
-            <Link to="/admin/orders" className="text-sm font-medium text-blue-600 hover:underline">Xem tất cả</Link>
+            <Link to="/admin/orders" className="text-sm font-medium text-ink hover:underline">Xem tất cả</Link>
           </div>
           <ul className="divide-y divide-slate-100">
             {(d.recentOrders ?? []).map((o) => (
@@ -120,7 +120,7 @@ export default function DashboardPage() {
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="text-base font-semibold text-slate-800">Sản phẩm sắp hết hàng</h2>
-            <Link to="/admin/products" className="text-sm font-medium text-blue-600 hover:underline">Quản lý</Link>
+            <Link to="/admin/products" className="text-sm font-medium text-ink hover:underline">Quản lý</Link>
           </div>
           <ul className="divide-y divide-slate-100">
             {(d.lowStockProducts ?? []).map((p) => (

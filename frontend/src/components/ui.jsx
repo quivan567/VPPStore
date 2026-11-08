@@ -83,7 +83,7 @@ export function Pagination({ page, totalPages, onChange }) {
           type="button"
           onClick={() => onChange(p)}
           aria-current={p === page ? 'page' : undefined}
-          className={`${btn} ${p === page ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+          className={`${btn} ${p === page ? 'border-ink bg-ink text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
         >
           {p + 1}
         </button>

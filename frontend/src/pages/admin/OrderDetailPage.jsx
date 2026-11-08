@@ -55,7 +55,7 @@ export default function AdminOrderDetailPage() {
 
   return (
     <div>
-      <Link to="/admin/orders" className="mb-3 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-600">
+      <Link to="/admin/orders" className="mb-3 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-ink hover:underline">
         <ArrowLeft size={16} /> Quay lại danh sách đơn hàng
       </Link>
       <PageHeader

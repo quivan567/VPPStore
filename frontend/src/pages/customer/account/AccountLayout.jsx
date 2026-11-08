@@ -9,7 +9,7 @@ export default function AccountLayout() {
 
   const link = ({ isActive }) =>
     `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-      isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'
+      isActive ? 'bg-paper text-ink' : 'text-slate-600 hover:bg-slate-50'
     }`
 
   const handleLogout = async () => {
@@ -23,7 +23,7 @@ export default function AccountLayout() {
       <aside className="md:sticky md:top-36 md:self-start">
         <div className="card p-3">
           <div className="mb-2 flex items-center gap-3 border-b border-slate-100 px-2 pb-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-700">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-paper text-lg font-bold text-ink">
               {user?.fullName?.trim().charAt(0).toUpperCase()}
             </span>
             <div className="min-w-0">

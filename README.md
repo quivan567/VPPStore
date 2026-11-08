@@ -52,7 +52,7 @@ FE cũng báo `API chưa có ở backend: GET /api/...` (console/thông báo) kh
 - **Gửi email** (Gmail): bật xác minh 2 bước, tạo *App Password* tại https://myaccount.google.com/apppasswords rồi đặt `MAIL_USERNAME`, `MAIL_PASSWORD` trong `backend/.env`.
   Chưa đặt thì app vẫn chạy bình thường, chỉ ghi log "Chưa cấu hình mail".
 
-Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`.
+Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`; ảnh trang chủ (Unsplash) lưu sẵn trong `frontend/public/images/` để demo không cần mạng.
 
 ## Phân vai (đã làm / việc còn lại)
 

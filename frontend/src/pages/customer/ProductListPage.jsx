@@ -72,7 +72,7 @@ export default function ProductListPage() {
             <button
               type="button"
               onClick={() => update({ categoryId: '' })}
-              className={`rounded-lg px-3 py-2 text-left text-sm font-medium transition ${!categoryId ? 'bg-blue-600 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}`}
+              className={`rounded-lg px-3 py-2 text-left text-sm font-medium transition ${!categoryId ? 'bg-ink text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}`}
             >
               Tất cả
             </button>
@@ -81,7 +81,7 @@ export default function ProductListPage() {
                 key={c.id}
                 type="button"
                 onClick={() => update({ categoryId: c.id })}
-                className={`rounded-lg px-3 py-2 text-left text-sm font-medium transition ${String(c.id) === categoryId ? 'bg-blue-600 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}`}
+                className={`rounded-lg px-3 py-2 text-left text-sm font-medium transition ${String(c.id) === categoryId ? 'bg-ink text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}`}
               >
                 {c.name}
               </button>

@@ -6,10 +6,6 @@
   --color-ink: #1b2a4a;
   --color-ink-soft: #2c3e5f;
   --color-paper: #f7f3ee;
-  --color-paper-deep: #ebe4da;
-  --color-mist: #e8eef3;
-  --color-accent: #1b2a4a;
-  --color-accent-hover: #142038;
 }
 
 @layer base {
@@ -20,9 +16,9 @@
     @apply bg-paper text-slate-800 antialiased;
     font-family: var(--font-sans);
   }
-  h1,
-  h2,
-  h3,
+  /* Phong serif chi dung cho khu ban hang (CustomerLayout co class "storefront"); trang admin giu phong thuong */
+  .storefront h1,
+  .storefront h2,
   .font-display {
     font-family: var(--font-display);
   }
@@ -51,7 +47,7 @@
   @apply px-3! py-1.5! text-xs!;
 }
 @utility input {
-  @apply block w-full rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:bg-slate-100;
+  @apply block w-full rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:bg-slate-100;
 }
 @utility input-error {
   @apply border-red-400! focus:border-red-500! focus:ring-red-100!;
@@ -99,19 +95,6 @@
   animation: typing-dot 1.2s infinite ease-in-out;
 }
 
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-.float-soft {
-  animation: float-soft 4.5s ease-in-out infinite;
-}
-
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -128,6 +111,9 @@
 .fade-up-delay-1 {
   animation-delay: 0.12s;
 }
-.fade-up-delay-2 {
-  animation-delay: 0.24s;
+@media (prefers-reduced-motion: reduce) {
+  .fade-up,
+  .chat-pop {
+    animation: none;
+  }
 }
