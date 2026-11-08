@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { CATEGORY_EMOJI } from '../utils/constants'
 
 const GRADIENTS = [
-  'from-blue-100 to-sky-200',
-  'from-emerald-100 to-teal-200',
-  'from-amber-100 to-orange-200',
-  'from-violet-100 to-indigo-200',
-  'from-rose-100 to-pink-200',
+  'from-[#e8eef3] to-[#d7e0ea]',
+  'from-[#ebe4da] to-[#ddd2c2]',
+  'from-[#e7efe6] to-[#cfdccb]',
+  'from-[#f0e6dc] to-[#e0d0c0]',
+  'from-[#ece8f0] to-[#d9d2e0]',
 ]
 
 /** Anh san pham; neu khong co anh / loi tai anh thi hien khoi mau + bieu tuong theo loai. */
