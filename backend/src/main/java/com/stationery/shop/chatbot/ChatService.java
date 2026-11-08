@@ -13,6 +13,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.stereotype.Service;
 
 import java.text.NumberFormat;
@@ -27,6 +28,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,6 +70,10 @@ public class ChatService {
     private final int topK;
     private final int maxHistory;
     private final boolean enabled;
+    private final int timeoutSeconds;
+
+    /** Loi goi Gemini gan nhat (null khi lan goi gan nhat thanh cong) - hien o /api/chat/status. */
+    private volatile String lastChatError;
 
     /** conversationId -> lich su (LRU, gioi han so cuoc hoi thoai). */
     private final Map<String, Deque<String>> conversations = Collections.synchronizedMap(
@@ -82,7 +90,8 @@ public class ChatService {
                        ProductRepository productRepository,
                        @Value("${app.chatbot.top-k:5}") int topK,
                        @Value("${app.chatbot.max-history:6}") int maxHistory,
-                       @Value("${app.chatbot.enabled:true}") boolean enabled) {
+                       @Value("${app.chatbot.enabled:true}") boolean enabled,
+                       @Value("${app.chatbot.timeout-seconds:25}") int timeoutSeconds) {
         this.chatClient = chatClientBuilder.build();
         this.vectorStore = vectorStore;
         this.indexer = indexer;
@@ -90,11 +99,12 @@ public class ChatService {
         this.topK = topK;
         this.maxHistory = maxHistory;
         this.enabled = enabled;
+        this.timeoutSeconds = timeoutSeconds;
     }
 
     public ChatStatus status() {
-        return new ChatStatus(indexer.isAiConfigured(), indexer.isReady(), indexer.getIndexedCount(),
-                indexer.getLastError());
+        String error = indexer.getLastError() != null ? indexer.getLastError() : lastChatError;
+        return new ChatStatus(indexer.isAiConfigured(), indexer.isReady(), indexer.getIndexedCount(), error);
     }
 
     public void reset(String conversationId) {
@@ -109,9 +119,16 @@ public class ChatService {
         ChatReply reply = null;
         if (enabled && indexer.isAiConfigured() && indexer.isReady()) {
             try {
-                reply = answerWithRag(conversationId, message);
+                reply = CompletableFuture.supplyAsync(() -> answerWithRag(conversationId, message))
+                        .get(timeoutSeconds, TimeUnit.SECONDS);
+                lastChatError = null;
+            } catch (TimeoutException e) {
+                lastChatError = "Gemini khong tra loi trong " + timeoutSeconds + " giay";
+                log.warn("{} - chuyen sang che do fallback", lastChatError);
             } catch (Exception e) {
-                log.warn("Gemini loi, chuyen sang che do fallback: {}", e.getMessage());
+                // Loi that (sai model 404, het quota 429, qua tai 503...) nam o nguyen nhan goc, khong phai lop boc ngoai
+                lastChatError = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
+                log.warn("Gemini loi, chuyen sang che do fallback: {}", lastChatError);
             }
         }
         if (reply == null) {
