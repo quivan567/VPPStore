@@ -48,7 +48,7 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 
 | Method | Path | Body / Query | Trả về | Ghi chú |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | `{fullName,email,phone?,password}` | 201 `{user}` | Email duy nhất (409). Mật khẩu ≥ 6 ký tự, băm BCrypt. Đã có: gửi email chào mừng (mail/MailListener, nghe UserRegisteredEvent). |
+| POST | `/api/auth/register` | `{fullName,email,phone?,password}` | 201 `{user}` | Email duy nhất (409). Mật khẩu ≥ 6 ký tự, băm BCrypt. Đã có: gửi email chào mừng (listener/MailListener, nghe UserRegisteredEvent). |
 | POST | `/api/auth/login` | `{email,password}` | `{user}` | 401 sai thông tin, 403 tài khoản khóa. Tạo session. |
 | POST | `/api/auth/logout` | – | 204 | Hủy session. |
 | GET | `/api/auth/me` | – | `{user}` | 401 nếu chưa đăng nhập (FE dùng để khôi phục phiên). |
@@ -79,7 +79,7 @@ Tất cả trả về **Cart** mới nhất.
 
 | Method | Path | Body | Ghi chú |
 |---|---|---|---|
-| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?}` | 201 Order. Giỏ rỗng → 400. `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (COD, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
+| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?}` | 201 Order. Giỏ rỗng → 400. `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (COD, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để listener/MailListener gửi email xác nhận. |
 | GET | `/api/orders/my` | – | Mảng Order của chính mình, mới nhất trước. |
 | GET | `/api/orders/my/{id}` | – | Chỉ đơn của mình (404 nếu của người khác). |
 
