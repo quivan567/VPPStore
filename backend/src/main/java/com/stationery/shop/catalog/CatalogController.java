@@ -1,0 +1,67 @@
+package com.stationery.shop.catalog;
+
+import com.stationery.shop.catalog.CatalogDtos.CategoryDto;
+import com.stationery.shop.catalog.CatalogDtos.PageResponse;
+import com.stationery.shop.catalog.CatalogDtos.ProductDto;
+import com.stationery.shop.repository.CategoryRepository;
+import com.stationery.shop.repository.ProductRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+/**
+ * API cong khai (guest/customer): xem va tim kiem san pham, loai san pham.
+ * Cac thanh vien khac mo rong them (admin CRUD...) trong package rieng.
+ */
+@RestController
+@RequestMapping("/api")
+@Transactional(readOnly = true)
+public class CatalogController {
+
+    private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
+
+    public CatalogController(ProductRepository productRepository, CategoryRepository categoryRepository) {
+        this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
+    }
+
+    /** sort: newest (mac dinh) | price_asc | price_desc | name */
+    @GetMapping("/products")
+    public PageResponse<ProductDto> products(@RequestParam(defaultValue = "") String q,
+                                             @RequestParam(required = false) Long categoryId,
+                                             @RequestParam(defaultValue = "newest") String sort,
+                                             @RequestParam(defaultValue = "0") int page,
+                                             @RequestParam(defaultValue = "12") int size) {
+        Sort order = switch (sort) {
+            case "price_asc" -> Sort.by("price").ascending();
+            case "price_desc" -> Sort.by("price").descending();
+            case "name" -> Sort.by("name").ascending();
+            default -> Sort.by("id").descending();
+        };
+        int safeSize = Math.min(Math.max(size, 1), 60);
+        var result = productRepository.search(q.trim(), categoryId, PageRequest.of(Math.max(page, 0), safeSize, order));
+        return PageResponse.of(result, ProductDto::from);
+    }
+
+    @GetMapping("/products/{id}")
+    public ProductDto product(@PathVariable Long id) {
+        return productRepository.findActiveById(id)
+                .map(ProductDto::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Khong tim thay san pham"));
+    }
+
+    @GetMapping("/categories")
+    public List<CategoryDto> categories() {
+        return categoryRepository.findByStatusTrueOrderByIdAsc().stream().map(CategoryDto::from).toList();
+    }
+}

@@ -59,12 +59,12 @@ Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/a
 | Phần | Trạng thái |
 |---|---|
 | FE toàn bộ: Guest/Customer/Admin, phân quyền route (403), giỏ, thanh toán, lịch sử đơn, CRUD admin | ✅ Xong (giao diện) |
-| Chatbox AI (Spring AI + Gemini + RAG + fallback) – `service/chatbot/` | ✅ Xong |
+| Chatbox AI (Spring AI + Gemini + RAG + fallback) – `chatbot/` | ✅ Xong |
 | DB (6 bảng) + dữ liệu mẫu, entity/repository, API sản phẩm & loại công khai | ✅ Xong |
 | **Auth + Security**: đăng ký, đăng nhập/đăng xuất/me, `GET/PUT /api/users/me`, Spring Security (session cookie) + BCrypt + phân quyền `/api/admin/**`, `/api/orders/**`, `/api/users/me` | ✅ Xong |
 | **Dashboard admin** `GET /api/admin/dashboard` | ✅ Xong |
-| **Email** (`service/MailService`, `listener/MailListener`): chào mừng khi đăng ký (nghe `UserRegisteredEvent`) + xác nhận đơn hàng (nghe `OrderPlacedEvent`), gửi nền sau khi commit | ✅ Xong (đơn hàng: Checkout cần phát `OrderPlacedEvent`) |
-| **User Tracking** (`service/TrackingService`): `POST /api/tracking` (công khai) + `GET /api/admin/tracking/summary\|events`, `POST .../demo`, `DELETE /api/admin/tracking`; trang **Admin → Hành vi người dùng** đọc dữ liệu từ DB | ✅ Xong |
+| **Email** (`mail/`): chào mừng khi đăng ký (nghe `UserRegisteredEvent`) + xác nhận đơn hàng (nghe `OrderPlacedEvent`), gửi nền sau khi commit | ✅ Xong (đơn hàng: Checkout cần phát `OrderPlacedEvent`) |
+| **User Tracking** (`tracking/`): `POST /api/tracking` (công khai) + `GET /api/admin/tracking/summary\|events`, `POST .../demo`, `DELETE /api/admin/tracking`; trang **Admin → Hành vi người dùng** đọc dữ liệu từ DB | ✅ Xong |
 | **Giỏ hàng** HttpSession (`/api/cart/**`) | ⬜ Thành viên |
 | **Đặt hàng**: checkout `@Transactional`, lịch sử đơn (`/api/orders/**`), phát `OrderPlacedEvent` | ⬜ Thành viên |
 | **Admin API**: sản phẩm, loại, tài khoản, đơn hàng (`/api/admin/**`) và các điều kiện xóa | ⬜ Thành viên |
@@ -77,7 +77,7 @@ Mỗi người đối chiếu bảng endpoint tương ứng trong `docs/api-cont
 
 - **Phân quyền đã cấu hình ở `config/SecurityConfig`**: `/api/admin/**` chỉ ADMIN; `/api/orders/**`, `/api/users/me` cần đăng nhập; còn lại công khai.
   Chỉ cần tạo controller đúng đường dẫn là được bảo vệ, **không cần tự kiểm tra role**. 401/403 trả JSON `{message}`.
-- **Lấy người đang đăng nhập**: inject `security/CurrentUser` → `currentUser.requireId()` hoặc `requireEntity()` (không bao giờ tin userId do client gửi).
+- **Lấy người đang đăng nhập**: inject `auth/CurrentUser` → `currentUser.requireId()` hoặc `requireEntity()` (không bao giờ tin userId do client gửi).
 - **Trả lỗi**: `throw new ApiException(HttpStatus.CONFLICT, "Thông báo")` hoặc `ApiException.field(status, "tenTruong", "Thông báo")` → FE nhận `{message, errors}`.
   Dữ liệu `@Valid @RequestBody` sai tự trả 400 đúng định dạng.
 - **DTO dùng chung** (`dto/`): `UserDto`, `OrderDto` (`OrderDto.from(order, withCustomer)` – gọi trong `@Transactional`, vì `open-in-view=false`).
@@ -85,13 +85,12 @@ Mỗi người đối chiếu bảng endpoint tương ứng trong `docs/api-cont
 - **Email xác nhận đơn**: trong `@Transactional` của checkout, sau khi lưu đơn gọi
   `events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(), order.getRecipientName(), order.getTotalAmount()))`
   (`ApplicationEventPublisher`). `MailListener` sẽ gửi mail sau khi commit; gửi lỗi không làm hỏng đơn hàng.
-- **Đặt code đúng lớp**: controller chỉ nhận request và gọi service (`controller/`), nghiệp vụ và `@Transactional` ở `service/`, truy vấn ở `repository/`, dữ liệu trả về ở `dto/`. Mẫu tham khảo: `CatalogController` + `CatalogService`.
 - Tài khoản demo: `admin@vpp.vn / Admin@123`, `an@gmail.com / Customer@123`.
 
 ## Cấu trúc
 
 ```
-backend/   Spring Boot theo lớp MVC: controller, service, repository, entity, dto (và security, event, listener, exception, config)
+backend/   Spring Boot (entity, repository, dto, auth, admin/dashboard, catalog, chatbot, mail, tracking, config)
 frontend/  React + Vite + Tailwind (pages/customer, pages/admin, features/chatbot)
 database/  schema.sql (tạo DB + 6 bảng), seed.sql (dữ liệu mẫu)
 scripts/   check-api.mjs (liệt kê endpoint đã có / còn thiếu)
