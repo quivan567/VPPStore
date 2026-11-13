@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Repository dung chung cho don hang (Dashboard, Checkout, Admin don hang...).
@@ -35,4 +36,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     /** 5 don moi nhat (kem nguoi dat) cho Dashboard. */
     @EntityGraph(attributePaths = "user")
     List<Order> findTop5ByOrderByOrderDateDescIdDesc();
+
+    /** Lich su don cua 1 khach (kem items trong 1 query - tranh N+1), moi nhat truoc. */
+    @EntityGraph(attributePaths = "items")
+    List<Order> findByUserIdOrderByOrderDateDescIdDesc(Long userId);
+
+    /** 1 don cua dung khach do (kem items); rong neu khong ton tai HOAC la don cua nguoi khac. */
+    @EntityGraph(attributePaths = "items")
+    Optional<Order> findByIdAndUserId(Long id, Long userId);
 }
