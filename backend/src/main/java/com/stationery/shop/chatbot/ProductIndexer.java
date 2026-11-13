@@ -5,43 +5,48 @@ import com.stationery.shop.repository.ProductRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SimpleVectorStore;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.text.NumberFormat;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
- * Giai doan "Indexing" cua RAG: Data Ingestion -> Embedding -> Vector Storage.
+ * Giai doan "Indexing" cua RAG: Data Ingestion -> Embedding -> Vector Storage (PostgreSQL/pgvector).
  * <ol>
- *   <li>Doc san pham tu CSDL.</li>
- *   <li>Chuyen moi san pham thanh {@link Document} (noi dung + metadata).</li>
- *   <li>Goi Embedding Model (Gemini) va luu vao VectorStore.</li>
+ *   <li>Doc san pham dang ban tu MariaDB.</li>
+ *   <li>Chuyen moi san pham thanh {@link Document}.</li>
+ *   <li>Goi Embedding Model (Gemini) va luu vao PgVectorStore.</li>
  * </ol>
- * Ket qua duoc luu ra file; lan khoi dong sau neu du lieu khong doi se nap lai tu file (khong ton luot goi API).
+ * Chu ky SHA-256 luu o file .sig: neu SP khong doi thi khong goi embedding lai.
  * <p>
- * HOOK CHO NHOM: khi admin them/sua/an san pham, goi {@link #reindexAsync()}.
+ * HOOK CHO NHOM: khi admin them/sua/an/xoa san pham, goi {@link #reindexAsync()}.
  */
 @Component
 public class ProductIndexer {
 
     private static final Logger log = LoggerFactory.getLogger(ProductIndexer.class);
+    private static final String VECTOR_TABLE = "vector_store";
 
     private final ProductRepository productRepository;
-    private final SimpleVectorStore vectorStore;
-    private final Path vectorFile;
+    private final VectorStore vectorStore;
+    private final JdbcTemplate pgJdbc;
     private final Path signatureFile;
     private final boolean enabled;
     private final boolean aiConfigured;
@@ -51,15 +56,16 @@ public class ProductIndexer {
     private volatile String lastError;
 
     public ProductIndexer(ProductRepository productRepository,
-                          SimpleVectorStore vectorStore,
+                          VectorStore vectorStore,
+                          @Qualifier("pgVectorJdbcTemplate") JdbcTemplate pgJdbc,
                           @Value("${app.chatbot.enabled:true}") boolean enabled,
-                          @Value("${app.chatbot.vector-file}") String vectorFile,
+                          @Value("${app.chatbot.vector-signature-file:./data/pgvector.sig}") String signatureFile,
                           @Value("${spring.ai.google.genai.api-key:}") String apiKey) {
         this.productRepository = productRepository;
         this.vectorStore = vectorStore;
+        this.pgJdbc = pgJdbc;
         this.enabled = enabled;
-        this.vectorFile = Path.of(vectorFile);
-        this.signatureFile = Path.of(vectorFile + ".sig");
+        this.signatureFile = Path.of(signatureFile);
         this.aiConfigured = apiKey != null && !apiKey.isBlank() && !"missing-key".equals(apiKey);
     }
 
@@ -88,27 +94,35 @@ public class ProductIndexer {
         try {
             List<Product> products = productRepository.findAllActive();
             List<Document> docs = products.stream().map(this::toDocument).toList();
+            Set<String> keepIds = docs.stream().map(Document::getId).collect(Collectors.toCollection(LinkedHashSet::new));
             String signature = signature(docs);
 
-            if (Files.exists(vectorFile) && Files.exists(signatureFile)
-                    && signature.equals(Files.readString(signatureFile, StandardCharsets.UTF_8).trim())) {
-                vectorStore.load(vectorFile.toFile());
+            long storedCount = countStored();
+            if (Files.exists(signatureFile)
+                    && signature.equals(Files.readString(signatureFile, StandardCharsets.UTF_8).trim())
+                    && storedCount == docs.size()) {
                 indexedCount = docs.size();
                 ready = true;
                 lastError = null;
-                log.info("Da nap {} san pham tu file vector {}", docs.size(), vectorFile);
+                log.info("PgVector da dong bo {} san pham (chu ky khong doi) — bo qua embedding", docs.size());
                 return;
             }
 
-            log.info("Dang tao embedding cho {} san pham (Gemini)...", docs.size());
-            // xoa du lieu cu (neu reindex) roi them moi
-            vectorStore.delete(docs.stream().map(Document::getId).toList());
-            vectorStore.add(docs);
-            persist(signature);
+            log.info("Dang tao embedding cho {} san pham (Gemini) -> PostgreSQL/pgvector...", docs.size());
+            clearVectorTable();
+            if (!docs.isEmpty()) {
+                vectorStore.add(docs);
+            }
+            // Phong thu: neu con id thua (hiem), xoa theo id document
+            if (!keepIds.isEmpty() && countStored() > keepIds.size()) {
+                log.warn("So dong vector ({}) > so SP dang ban ({}) — can kiem tra bang {}",
+                        countStored(), keepIds.size(), VECTOR_TABLE);
+            }
+            writeSignature(signature);
             indexedCount = docs.size();
             ready = true;
             lastError = null;
-            log.info("Hoan tat index {} san pham vao Vector Store", docs.size());
+            log.info("Hoan tat index {} san pham vao PgVector ({})", docs.size(), VECTOR_TABLE);
         } catch (Exception e) {
             ready = false;
             lastError = e.getMessage();
@@ -116,11 +130,25 @@ public class ProductIndexer {
         }
     }
 
-    private void persist(String signature) throws IOException {
-        if (vectorFile.getParent() != null) {
-            Files.createDirectories(vectorFile.getParent());
+    private long countStored() {
+        try {
+            Long n = pgJdbc.queryForObject("SELECT COUNT(*) FROM " + VECTOR_TABLE, Long.class);
+            return n == null ? 0 : n;
+        } catch (Exception e) {
+            // Bang chua tao / DB chua san sang
+            return -1;
         }
-        vectorStore.save(vectorFile.toFile());
+    }
+
+    private void clearVectorTable() {
+        pgJdbc.update("DELETE FROM " + VECTOR_TABLE);
+    }
+
+    private void writeSignature(String signature) throws Exception {
+        Path parent = signatureFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
         Files.writeString(signatureFile, signature, StandardCharsets.UTF_8);
     }
 

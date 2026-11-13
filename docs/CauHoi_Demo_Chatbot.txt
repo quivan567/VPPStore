@@ -1,0 +1,74 @@
+================================================================================
+CÂU HỎI DEMO CHATBOT SPRING AI — VPP STORE
+Hướng dẫn: mở chat trên web, gõ LẦN LƯỢT (không reset giữa chừng).
+================================================================================
+
+----- LUỒNG CHÍNH (~3–4 phút) -----
+
+1. Xin chào
+   → Mở chat, tracking chat_open / chat_message
+
+2. Tôi muốn mua bút bi giá rẻ để viết hằng ngày
+   → RAG ngữ nghĩa + loại Bút viết + giá thấp → card (vd Thiên Long)
+
+3. Còn loại gel mực đen viết êm không?
+   → Lịch sử hội thoại (vẫn chủ đề bút)
+
+4. Tôi cần sổ tay ghi chú công việc, mỏng nhẹ
+   → Đổi sang Vở - Sổ tay (sổ A5 / A6)
+
+5. Có gì giá dưới 20 nghìn không?
+   → Ràng buộc giá rẻ trong ngữ cảnh sổ/vở
+
+6. Shop có giấy in A4 không?
+   → Loại Giấy
+
+7. Gợi ý dụng cụ học tập cho học sinh tiểu học
+   → Loại Dụng cụ học tập (màu sáp, thước, tẩy…)
+
+8. Tôi cần kéo và hồ dán để làm việc văn phòng
+   → Loại Dụng cụ văn phòng
+
+9. Compa học sinh còn hàng không?
+   → SP tồn = 0 — AI nói theo dữ liệu (tạm hết)
+
+10. Hôm nay trời đẹp quá, xem bóng đá giúp tôi
+    → Từ chối câu ngoài phạm vi shop
+
+11. Có bán laptop gaming không?
+    → Không có trong catalog → nói chưa có / gợi ý mô tả lại
+
+
+----- CÂU ĂN ĐIỂM THÊM (nếu còn thời gian) -----
+
+12. Bút bi Pilot cũ còn bán không?
+    → SP status=false không được gợi ý (đã lọc khỏi index/RAG)
+
+13. So sánh giúp tôi sổ tay lò xo A5 và sổ bìa da A5
+    → So 2 SP trong catalog + lý do chọn
+
+14. Mua đồ cho phòng họp: bút lông bảng và giấy note
+    → Gợi ý nhiều SP / combo
+
+
+----- SAU CHAT — CHỨNG MINH TRACKING -----
+
+1. Admin → Hành vi người dùng
+2. Lọc / xem chat_open, chat_message vừa tăng
+3. (Tuỳ chọn) SQL:
+   SELECT event_name, COUNT(*) FROM tracking_events
+   WHERE event_name LIKE 'chat%' GROUP BY event_name;
+
+
+----- CHECKLIST NHANH KHI DEMO -----
+
+[ ] Card sản phẩm hiện dưới câu trả lời (IDS)
+[ ] Giá / tên khớp catalog
+[ ] Câu follow-up vẫn hiểu ngữ cảnh
+[ ] Câu lạc đề bị từ chối lịch sự
+[ ] Admin thấy sự kiện chat
+
+--------------------------------------------------------------------------------
+Copy từ câu 1 → 11 là đủ “đi hết” RAG + lịch sử + nhiều loại SP + hết hàng
++ từ chối + tracking.
+================================================================================

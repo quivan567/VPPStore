@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Chatbot tu van san pham theo RAG (Retrieval-Augmented Generation) voi Spring AI + Google Gemini.
@@ -144,11 +145,15 @@ public class ChatService {
         List<Document> docs = vectorStore.similaritySearch(
                 SearchRequest.builder().query(message).topK(topK).build());
 
+        // Phong thu: Vector Store cu co the con san pham da an -> chi dua san pham dang ban vao prompt
+        Set<Long> activeIds = productRepository.findAllActive().stream()
+                .map(Product::getId).collect(Collectors.toSet());
+
         Set<Long> candidateIds = new LinkedHashSet<>();
         StringBuilder context = new StringBuilder();
         for (Document d : docs) {
             Object pid = d.getMetadata().get("productId");
-            if (pid instanceof Number n) {
+            if (pid instanceof Number n && activeIds.contains(n.longValue())) {
                 candidateIds.add(n.longValue());
                 context.append("[Mã ").append(n.longValue()).append("] ").append(d.getText()).append('\n');
             }
