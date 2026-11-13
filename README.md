@@ -1,23 +1,32 @@
 # VPP Store – Website bán văn phòng phẩm trực tuyến
 
-Bài tập lớn Lập trình Web Java. React (Vite) + Spring Boot + Spring AI (Gemini, RAG) + MariaDB.
+Bài tập lớn Lập trình Web Java. React (Vite) + Spring Boot + Spring AI (Gemini, RAG) + **MariaDB** (nghiệp vụ) + **PostgreSQL/pgvector** (embedding chatbot).
 
 ## Chạy nhanh
 
-**Yêu cầu:** JDK 21, Node.js 20+, **MariaDB đang chạy** (cổng 3306). Dự án chỉ dùng MariaDB.
+**Yêu cầu:** JDK 21, Node.js 20+, **MariaDB** (cổng 3306) + **PostgreSQL** có extension **pgvector** (cổng 5432).
 
 ```powershell
-# 0) Cấu hình: copy backend\.env.example thành backend\.env rồi điền DB_PASSWORD (mật khẩu root MariaDB).
+# 0) Cấu hình: copy backend\.env.example thành backend\.env
+#    Bắt buộc: DB_PASSWORD (MariaDB), PG_PASSWORD (PostgreSQL)
 #    Tùy chọn: GEMINI_API_KEY (chatbot AI), MAIL_USERNAME + MAIL_PASSWORD (gửi email)
 cd backend
 copy .env.example .env
 
-# 1) Tạo database + bảng + dữ liệu mẫu (PowerShell không dùng được "mysql < file", phải dùng "source")
+# 1) MariaDB — nghiệp vụ
 cd ..
 mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
 mysql -u root -p --default-character-set=utf8mb4 stationery -e "source database/seed.sql"
-# Muốn đưa dữ liệu về như ban đầu: chạy  mysql -u root -p -e "DROP DATABASE IF EXISTS stationery"  rồi chạy lại 2 lệnh trên.
-# Nếu "mysql" không có trong PATH, dùng đường dẫn đầy đủ tới mysql.exe / mariadb.exe trong thư mục bin của MariaDB.
+# Muốn đưa dữ liệu về như ban đầu: DROP DATABASE stationery rồi chạy lại 2 lệnh trên.
+
+# 1b) PostgreSQL — vector chatbot (máy này: D:\postgre\bin)
+#     Cần cài extension pgvector vào PostgreSQL trước (Windows không có sẵn trong installer).
+#     Cách nhanh: Docker `pgvector/pgvector`, hoặc build/copy vector.dll vào D:\postgre\lib + share\extension
+#     rồi restart service postgresql-x64-17.
+& "D:\postgre\bin\psql.exe" -U postgres -d postgres -c "CREATE DATABASE stationery_vector;"
+& "D:\postgre\bin\psql.exe" -U postgres -d stationery_vector -f database\pgvector-extensions.sql
+
+
 
 # 2) Backend (cổng 8080)
 cd backend
@@ -28,6 +37,7 @@ cd frontend
 npm install
 npm run dev
 ```
+
 
 Mở http://localhost:5173.
 
@@ -49,6 +59,8 @@ FE cũng báo `API chưa có ở backend: GET /api/...` (console/thông báo) kh
   - Khách: `an@gmail.com` / `Customer@123` (hoặc `binh@gmail.com`)
 - **Đổi tài khoản/URL MariaDB** (mặc định `root`, `jdbc:mariadb://localhost:3306/stationery`): đặt `DB_USERNAME`, `DB_PASSWORD`, `DB_URL` trong `backend/.env`.
   `ddl-auto=update`: Hibernate tự thêm bảng/cột thiếu (vd. `tracking_events`) nhưng **không nạp dữ liệu mẫu**.
+- **PostgreSQL/pgvector** (mặc định `postgres`, `jdbc:postgresql://localhost:5432/stationery_vector`): đặt `PG_USERNAME`, `PG_PASSWORD`, `PG_URL` trong `backend/.env`. Cần extension `vector` (file `database/pgvector-extensions.sql`). Bảng `vector_store` do Spring AI tạo khi start.
+
 - **Gửi email** (Gmail): bật xác minh 2 bước, tạo *App Password* tại https://myaccount.google.com/apppasswords rồi đặt `MAIL_USERNAME`, `MAIL_PASSWORD` trong `backend/.env`.
   Chưa đặt thì app vẫn chạy bình thường, chỉ ghi log "Chưa cấu hình mail".
 
@@ -92,15 +104,18 @@ Mỗi người đối chiếu bảng endpoint tương ứng trong `docs/api-cont
 ```
 backend/   Spring Boot (entity, repository, dto, auth, admin/dashboard, catalog, chatbot, mail, tracking, config)
 frontend/  React + Vite + Tailwind (pages/customer, pages/admin, features/chatbot)
-database/  schema.sql (tạo DB + 6 bảng), seed.sql (dữ liệu mẫu)
+database/  schema.sql + seed.sql (MariaDB); pgvector-init.sql + pgvector-extensions.sql (Postgres)
+
 scripts/   check-api.mjs (liệt kê endpoint đã có / còn thiếu)
-docs/      api-contract.md (hợp đồng API)
+docs/      api-contract.md; HuongDan_SpringAI_Chatbox.docx (chatbot + tracking chi tiết)
 ```
+
+Hướng dẫn thuyết trình chi tiết (class, bước RAG/pgvector, User Tracking): **[`docs/HuongDan_SpringAI_Chatbox.docx`](docs/HuongDan_SpringAI_Chatbox.docx)**.
 
 ## Chatbox AI hoạt động thế nào (để thuyết trình)
 
-1. Khi khởi động, `ProductIndexer` biến mỗi sản phẩm đang bán thành một `Document` → embedding (Gemini `gemini-embedding-001`) → `SimpleVectorStore` (lưu file `backend/data/vector-store.json`).
-2. Người dùng hỏi → **Retrieval**: tìm top-K sản phẩm gần nghĩa nhất (`similaritySearch`).
+1. Khi khởi động, `ProductIndexer` đọc SP từ **MariaDB** → `Document` → embedding Gemini (`gemini-embedding-001`, 1536 chiều) → lưu vào **PostgreSQL/pgvector** (bảng `vector_store`). Chữ ký `backend/data/pgvector.sig` tránh embed lại nếu catalog không đổi.
+2. Người dùng hỏi → **Retrieval**: `similaritySearch` (cosine) lấy top-K trên pgvector.
 3. **Augmentation**: ghép danh sách sản phẩm (tên, giá, tồn kho, mô tả) + lịch sử hội thoại vào prompt hệ thống.
 4. **Generation**: Gemini (`gemini-3.5-flash`, đổi bằng `GEMINI_CHAT_MODEL`) trả lời tiếng Việt, chỉ dùng dữ liệu cửa hàng, kèm dòng `IDS:`; backend kiểm tra ID rồi trả về thẻ sản phẩm (xem / thêm vào giỏ ngay trong chat).
-5. Nếu thiếu key hoặc Gemini lỗi → tự động fallback tìm kiếm từ khóa (không phân biệt dấu, hiểu "dưới 30k"); nếu backend tắt → FE tìm cục bộ.
+5. Nếu thiếu key hoặc Gemini/Postgres lỗi → tự động fallback tìm kiếm từ khóa (không phân biệt dấu, hiểu "dưới 30k"); nếu backend tắt → FE tìm cục bộ.
