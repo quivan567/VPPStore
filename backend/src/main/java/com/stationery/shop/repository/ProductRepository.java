@@ -25,7 +25,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             """)
     Page<Product> search(@Param("q") String q, @Param("categoryId") Long categoryId, Pageable pageable);
 
-    @Query("select p from Product p join p.category c where p.id = :id and p.status = true and c.status = true")
+    @Query("select p from Product p join fetch p.category c where p.id = :id and p.status = true and c.status = true")
     Optional<Product> findActiveById(@Param("id") Long id);
 
     @Query("select p from Product p join fetch p.category c where p.status = true and c.status = true order by p.id")
