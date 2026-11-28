@@ -2,6 +2,9 @@ package com.stationery.shop.repository;
 
 import com.stationery.shop.entity.Order;
 import com.stationery.shop.entity.OrderStatus;
+import com.stationery.shop.entity.PaymentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -29,6 +32,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("select o.orderStatus, count(o) from Order o group by o.orderStatus")
     List<Object[]> countGroupedByStatus();
 
+    long countByOrderStatus(OrderStatus status);
+
+    long countByOrderDateGreaterThanEqual(LocalDateTime from);
+
+    long countByOrderStatusAndOrderDateGreaterThanEqual(OrderStatus status, LocalDateTime from);
+
     /** [orderDate, totalAmount] cua cac don tu moc 'from' tro di, tru don da huy - dung tinh doanh thu theo ngay. */
     @Query("select o.orderDate, o.totalAmount from Order o where o.orderDate >= :from and o.orderStatus <> :excluded")
     List<Object[]> findDateAndTotalSince(@Param("from") LocalDateTime from, @Param("excluded") OrderStatus excluded);
@@ -44,4 +53,34 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     /** 1 don cua dung khach do (kem items); rong neu khong ton tai HOAC la don cua nguoi khac. */
     @EntityGraph(attributePaths = "items")
     Optional<Order> findByIdAndUserId(Long id, Long userId);
+
+    /** Admin: chi tiet don (kem khach + items + product anh). */
+    @EntityGraph(attributePaths = {"user", "items", "items.product"})
+    @Query("select o from Order o where o.id = :id")
+    Optional<Order> findDetailById(@Param("id") Long id);
+
+    /**
+     * Admin: tim don theo ma/ten/sdt/email, loc trang thai don + thanh toan + khoang ngay.
+     * Truyen q = "" / status = null / paymentStatus = null / from|to = null de bo qua loc do.
+     */
+    @EntityGraph(attributePaths = "user")
+    @Query("""
+            select o from Order o join o.user u
+            where (:status is null or o.orderStatus = :status)
+              and (:paymentStatus is null or o.paymentStatus = :paymentStatus)
+              and (:from is null or o.orderDate >= :from)
+              and (:to is null or o.orderDate <= :to)
+              and (:q = '' or lower(o.orderCode) like lower(concat('%', :q, '%'))
+                           or lower(o.recipientName) like lower(concat('%', :q, '%'))
+                           or lower(coalesce(o.phone, '')) like lower(concat('%', :q, '%'))
+                           or lower(u.fullName) like lower(concat('%', :q, '%'))
+                           or lower(u.email) like lower(concat('%', :q, '%'))
+                           or lower(coalesce(u.phone, '')) like lower(concat('%', :q, '%')))
+            """)
+    Page<Order> searchAdmin(@Param("q") String q,
+                            @Param("status") OrderStatus status,
+                            @Param("paymentStatus") PaymentStatus paymentStatus,
+                            @Param("from") LocalDateTime from,
+                            @Param("to") LocalDateTime to,
+                            Pageable pageable);
 }

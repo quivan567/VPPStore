@@ -1,15 +1,44 @@
 // Trang thai don hang - PHAI khop voi enum OrderStatus o backend
 export const ORDER_STATUS = {
-  PENDING: { label: 'Chờ xác nhận', badge: 'bg-amber-100 text-amber-800 ring-amber-200' },
-  CONFIRMED: { label: 'Đã xác nhận', badge: 'bg-blue-100 text-blue-800 ring-blue-200' },
-  SHIPPING: { label: 'Đang giao hàng', badge: 'bg-indigo-100 text-indigo-800 ring-indigo-200' },
-  COMPLETED: { label: 'Đã hoàn thành', badge: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
-  CANCELLED: { label: 'Đã hủy', badge: 'bg-red-100 text-red-800 ring-red-200' },
+  PENDING: {
+    label: 'Chờ xác nhận',
+    badge: 'bg-amber-100 text-amber-800 ring-amber-200',
+    timelineTitle: 'Đặt hàng thành công',
+    timelineDesc: 'Khách đã đặt hàng. Đơn đang chờ admin xác nhận.',
+  },
+  CONFIRMED: {
+    label: 'Đã xác nhận',
+    badge: 'bg-blue-100 text-blue-800 ring-blue-200',
+    timelineTitle: 'Đơn hàng đã được xác nhận',
+    timelineDesc: 'Admin đã xác nhận đơn. Cửa hàng bắt đầu chuẩn bị hàng.',
+  },
+  SHIPPING: {
+    label: 'Đang giao hàng',
+    badge: 'bg-indigo-100 text-indigo-800 ring-indigo-200',
+    timelineTitle: 'Đang giao hàng',
+    timelineDesc: 'Đơn đã bàn giao cho đơn vị vận chuyển / đang trên đường giao.',
+  },
+  COMPLETED: {
+    label: 'Đã giao thành công',
+    badge: 'bg-emerald-100 text-emerald-800 ring-emerald-200',
+    timelineTitle: 'Giao hàng thành công',
+    timelineDesc: 'Khách đã nhận hàng. Đơn hoàn tất (COD đã thanh toán).',
+  },
+  CANCELLED: {
+    label: 'Đã hủy',
+    badge: 'bg-red-100 text-red-800 ring-red-200',
+    timelineTitle: 'Đơn hàng đã hủy',
+    timelineDesc: 'Đơn bị hủy. Tồn kho đã được hoàn lại.',
+  },
 }
 
 export const PAYMENT_STATUS = {
   UNPAID: { label: 'Chưa thanh toán', badge: 'bg-slate-100 text-slate-700 ring-slate-200' },
   PAID: { label: 'Đã thanh toán', badge: 'bg-emerald-100 text-emerald-800 ring-emerald-200' },
+}
+
+export const PAYMENT_METHOD = {
+  COD: 'Thanh toán khi nhận hàng (COD)',
 }
 
 // Luong chuyen trang thai hop le (Admin cap nhat don hang)

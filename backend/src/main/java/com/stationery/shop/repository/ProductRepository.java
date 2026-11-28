@@ -48,6 +48,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("update Product p set p.quantity = p.quantity - :qty where p.id = :id and p.status = true and p.quantity >= :qty")
     int decreaseStock(@Param("id") Long id, @Param("qty") int qty);
 
+    /** Huy don / giam so luong item: hoan ton kho. */
+    @Modifying
+    @Query("update Product p set p.quantity = p.quantity + :qty where p.id = :id")
+    int increaseStock(@Param("id") Long id, @Param("qty") int qty);
+
     /**
      * Ton kho moi nhat da commit - dung cho thong bao loi checkout.
      * Checkout chay READ_COMMITTED nen cau doc thuong da thay ban moi nhat; FOR UPDATE chi la lop bao hiem

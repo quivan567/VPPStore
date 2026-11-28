@@ -79,6 +79,21 @@ CREATE TABLE IF NOT EXISTS order_items (
     INDEX idx_items_product (product_id)
 );
 
+-- Lich su cap nhat trang thai don hang (admin tracking timeline)
+CREATE TABLE IF NOT EXISTS order_status_logs (
+    id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id          BIGINT       NOT NULL,
+    from_status       VARCHAR(30)  COMMENT 'NULL = tao don',
+    to_status         VARCHAR(30)  NOT NULL,
+    note              VARCHAR(1000) COMMENT 'ghi chu noi bo',
+    customer_message  VARCHAR(1000) COMMENT 'thong bao gui khach (tuy chon)',
+    changed_by        BIGINT,
+    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_status_logs_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
+    CONSTRAINT fk_status_logs_user  FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL,
+    INDEX idx_status_logs_order (order_id)
+);
+
 -- User Tracking: moi dong la 1 su kien hanh vi (FE gui POST /api/tracking). user_id NULL = khach.
 CREATE TABLE IF NOT EXISTS tracking_events (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
