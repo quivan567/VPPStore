@@ -6,6 +6,8 @@ import com.stationery.shop.payment.PaymentDtos.IpnResponse;
 import com.stationery.shop.payment.PaymentDtos.PaymentConfig;
 import com.stationery.shop.payment.PaymentDtos.PaymentResult;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,6 +30,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/payments")
 public class PaymentController {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
 
     private final VnPayService vnPay;
 
@@ -52,7 +56,13 @@ public class PaymentController {
 
     @GetMapping("/vnpay/ipn")
     public IpnResponse vnpayIpn(@RequestParam Map<String, String> params) {
-        return vnPay.handleIpn(params);
+        // Bat loi o ngoai transaction (sau khi da rollback): VNPay can RspCode 99 de goi lai, khong phai HTTP 500
+        try {
+            return vnPay.handleIpn(params);
+        } catch (RuntimeException e) {
+            log.error("VNPay IPN loi, txnRef={}", params.get("vnp_TxnRef"), e);
+            return new IpnResponse("99", "Unknown error");
+        }
     }
 
     /** IP khach (qua proxy thi lay X-Forwarded-For). VNPay khong nhan IPv6 loopback nen doi ::1 -> 127.0.0.1. */

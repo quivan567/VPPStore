@@ -19,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -43,6 +42,8 @@ public class VnPayService {
     private static final Logger log = LoggerFactory.getLogger(VnPayService.class);
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VNP_DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    /** Con it hon so phut nay truoc han giu don thi khong tao link nua (khong kip thanh toan). */
+    private static final int MIN_PAY_MINUTES = 2;
 
     private final VnPayProperties props;
     private final OrderRepository orders;
@@ -70,7 +71,10 @@ public class VnPayService {
         if (orderId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu mã đơn hàng");
         }
-        Order order = orders.findByIdAndUserId(orderId, currentUser.requireId())
+        Long userId = currentUser.requireId();
+        // Khoa dong don truoc khi kiem tra: tranh chay chong voi job tu huy / admin huy don
+        Order order = orders.findForUpdateById(orderId)
+                .filter(o -> o.getUser().getId().equals(userId))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
 
         if (!PaymentMethod.VNPAY.name().equals(order.getPaymentMethod())) {
@@ -82,11 +86,19 @@ public class VnPayService {
         if (order.getOrderStatus() != OrderStatus.PENDING) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn hàng không còn ở trạng thái chờ thanh toán");
         }
-        if (order.getOrderDate().plusMinutes(props.holdMinutes()).isBefore(LocalDateTime.now())) {
+        ZonedDateTime now = ZonedDateTime.now(VN);
+        // Han giu don (orderDate luu theo gio may chu) -> link khong duoc song lau hon han nay,
+        // neu khong khach co the tra tien sau khi job da huy don + hoan kho ("Thanh toan lai" sat han)
+        ZonedDateTime holdDeadline = order.getOrderDate().plusMinutes(props.holdMinutes())
+                .atZone(ZoneId.systemDefault()).withZoneSameInstant(VN);
+        ZonedDateTime expireAt = now.plusMinutes(props.expireMinutes());
+        if (expireAt.isAfter(holdDeadline)) {
+            expireAt = holdDeadline;
+        }
+        if (expireAt.isBefore(now.plusMinutes(MIN_PAY_MINUTES))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn hàng đã quá hạn thanh toán");
         }
 
-        ZonedDateTime now = ZonedDateTime.now(VN);
         // Chi gom chu so: duy nhat nho millis + id don
         String txnRef = "%d%06d".formatted(System.currentTimeMillis(), order.getId());
 
@@ -109,7 +121,7 @@ public class VnPayService {
         params.put("vnp_ReturnUrl", props.returnUrl());
         params.put("vnp_IpAddr", clientIp);
         params.put("vnp_CreateDate", now.format(VNP_DATE));
-        params.put("vnp_ExpireDate", now.plusMinutes(props.expireMinutes()).format(VNP_DATE));
+        params.put("vnp_ExpireDate", expireAt.format(VNP_DATE));
 
         String query = VnPaySigner.canonicalQuery(params);
         String hash = VnPaySigner.hmacSha512(props.hashSecret(), query);
@@ -175,6 +187,11 @@ public class VnPayService {
         boolean success = "00".equals(responseCode) && "00".equals(txnStatus);
         if (success) {
             tx.setStatus(PaymentTransaction.Status.SUCCESS);
+            if (order.getPaymentStatus() == PaymentStatus.PAID) {
+                // Khach mo 2 link va tra ca 2 -> don da PAID tu giao dich khac, can hoan tien lan nay
+                log.warn("VNPay: don {} da thanh toan truoc do, nhan them thanh toan trung (txnRef={}) - can hoan tien",
+                        order.getOrderCode(), txnRef);
+            }
             order.setPaymentStatus(PaymentStatus.PAID);
             if (order.getOrderStatus() == OrderStatus.CANCELLED) {
                 // Hiem: tien ve sau khi don da bi huy -> admin can hoan tien thu cong

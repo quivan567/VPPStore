@@ -21,7 +21,11 @@ export default function AdminOrderDetailPage() {
   if (loading) return <Spinner className="py-24" />
   if (error || !order) return <ErrorState message={error ?? 'Không tìm thấy đơn hàng'} onRetry={reload} />
 
-  const transitions = ORDER_TRANSITIONS[order.orderStatus] ?? []
+  // Don online chua thanh toan: chi cho huy (backend cung chan)
+  const awaitingOnlinePayment = order.paymentMethod !== 'COD' && order.paymentStatus !== 'PAID'
+  const transitions = (ORDER_TRANSITIONS[order.orderStatus] ?? []).filter(
+    (s) => !awaitingOnlinePayment || s === 'CANCELLED',
+  )
   // Don online: so tien da gui sang VNPay -> khong cho sua so luong (backend cung chan)
   const canEditItems = ['PENDING', 'CONFIRMED'].includes(order.orderStatus) && order.paymentMethod === 'COD' && order.paymentStatus !== 'PAID'
 
