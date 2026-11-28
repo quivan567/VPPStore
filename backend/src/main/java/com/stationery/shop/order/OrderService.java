@@ -6,8 +6,10 @@ import com.stationery.shop.cart.CartDtos.CartItemDto;
 import com.stationery.shop.cart.CartService;
 import com.stationery.shop.config.ApiException;
 import com.stationery.shop.dto.OrderDto;
+import com.stationery.shop.payment.VnPayProperties;
 import com.stationery.shop.entity.Order;
 import com.stationery.shop.entity.OrderItem;
+import com.stationery.shop.entity.PaymentMethod;
 import com.stationery.shop.entity.Product;
 import com.stationery.shop.entity.User;
 import com.stationery.shop.repository.OrderRepository;
@@ -39,9 +41,11 @@ public class OrderService {
     private final CartService cartService;
     private final CurrentUser currentUser;
     private final ApplicationEventPublisher events;
+    private final VnPayProperties vnPay;
 
     public OrderService(OrderRepository orders, ProductRepository products, CartService cartService,
-                        CurrentUser currentUser, ApplicationEventPublisher events) {
+                        CurrentUser currentUser, ApplicationEventPublisher events, VnPayProperties vnPay) {
+        this.vnPay = vnPay;
         this.orders = orders;
         this.products = products;
         this.cartService = cartService;
@@ -50,7 +54,8 @@ public class OrderService {
     }
 
     /**
-     * Tao don COD tu gio hang (luu DB) cua user hien tai.
+     * Tao don (COD hoac VNPAY) tu gio hang (luu DB) cua user hien tai.
+     * Don VNPAY: tao o trang thai PENDING + UNPAID, FE goi tiep POST /api/payments/vnpay/create de lay link.
      * CartService co @Transactional (REQUIRED) nen getCart/clearCart tham gia chung transaction nay:
      * loi o bat ky buoc nao -> rollback ca tru kho, luu don va xoa gio.
      * KHONG try/catch nuot ApiException tu CartService (transaction da bi danh dau rollback-only).
@@ -63,6 +68,11 @@ public class OrderService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto checkout(CheckoutRequest req, HttpSession session) {
         User user = currentUser.requireEntity();
+        PaymentMethod method = req.resolvedPaymentMethod();
+        if (method == PaymentMethod.VNPAY && !vnPay.enabled()) {
+            throw ApiException.field(HttpStatus.BAD_REQUEST, "paymentMethod",
+                    "Thanh toán VNPay hiện chưa khả dụng, vui lòng chọn COD");
+        }
 
         CartDto cart = cartService.getCart(session);
         if (cart.items().isEmpty()) {
@@ -108,7 +118,8 @@ public class OrderService {
             total = total.add(subtotal);
         }
         order.setTotalAmount(total);
-        // paymentMethod = COD, UNPAID, PENDING, orderDate: gia tri mac dinh trong entity Order
+        order.setPaymentMethod(method.name());
+        // UNPAID, PENDING, orderDate: gia tri mac dinh trong entity Order
 
         // Ma tam (duy nhat) de INSERT, sau do doi thanh VPP-yyyyMMdd-NNNN theo id (id duy nhat -> ma khong trung)
         order.setOrderCode("TMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
@@ -117,7 +128,7 @@ public class OrderService {
 
         // MailListener chi gui sau khi commit (AFTER_COMMIT + @Async)
         events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(),
-                order.getRecipientName(), order.getTotalAmount()));
+                order.getRecipientName(), order.getTotalAmount(), order.getPaymentMethod()));
 
         cartService.clearCart(session);
 

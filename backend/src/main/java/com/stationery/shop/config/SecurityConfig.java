@@ -25,7 +25,8 @@ import java.util.List;
  * Bao mat: dang nhap bang HttpSession (cookie JSESSIONID), mat khau BCrypt, phan quyen theo vai tro.
  * <ul>
  *   <li>/api/admin/** : chi ADMIN</li>
- *   <li>/api/users/me, /api/orders/**, /api/auth/me : phai dang nhap</li>
+ *   <li>/api/users/me, /api/orders/**, /api/auth/me, /api/payments/vnpay/create : phai dang nhap</li>
+ *   <li>/api/payments/vnpay/return|ipn : cong khai (du lieu duoc kiem chu ky HMAC)</li>
  *   <li>con lai (/api/auth/login|register|logout, san pham, gio hang, chatbot, tracking...): cong khai;
  *       gio hang tu dong gan voi tai khoan neu da dang nhap</li>
  * </ul>
@@ -49,7 +50,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/auth/me", "/api/cart/**").authenticated()
+                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/auth/me", "/api/cart/**",
+                                "/api/payments/vnpay/create").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->

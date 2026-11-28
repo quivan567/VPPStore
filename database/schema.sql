@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS orders (
     note             VARCHAR(500),
     order_date       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_amount     DECIMAL(12,0) NOT NULL DEFAULT 0,
-    payment_method   VARCHAR(20)   NOT NULL DEFAULT 'COD',
+    payment_method   VARCHAR(20)   NOT NULL DEFAULT 'COD' COMMENT 'COD | VNPAY',
     payment_status   VARCHAR(20)   NOT NULL DEFAULT 'UNPAID' COMMENT 'UNPAID | PAID',
     order_status     VARCHAR(30)   NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING | CONFIRMED | SHIPPING | COMPLETED | CANCELLED',
     created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -92,6 +92,26 @@ CREATE TABLE IF NOT EXISTS order_status_logs (
     CONSTRAINT fk_status_logs_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
     CONSTRAINT fk_status_logs_user  FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL,
     INDEX idx_status_logs_order (order_id)
+);
+
+-- Thanh toan online (VNPay): moi lan khach bam thanh toan = 1 giao dich, 1 don co the thu nhieu lan
+CREATE TABLE IF NOT EXISTS payment_transactions (
+    id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id            BIGINT        NOT NULL,
+    provider            VARCHAR(20)   NOT NULL DEFAULT 'VNPAY',
+    txn_ref             VARCHAR(50)   NOT NULL UNIQUE COMMENT 'vnp_TxnRef',
+    amount              DECIMAL(12,0) NOT NULL,
+    status              VARCHAR(20)   NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING | SUCCESS | FAILED',
+    response_code       VARCHAR(10)   COMMENT 'vnp_ResponseCode',
+    transaction_status  VARCHAR(10)   COMMENT 'vnp_TransactionStatus',
+    provider_txn_no     VARCHAR(30)   COMMENT 'vnp_TransactionNo',
+    bank_code           VARCHAR(20),
+    card_type           VARCHAR(20),
+    pay_date            VARCHAR(14)   COMMENT 'vnp_PayDate yyyyMMddHHmmss',
+    created_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_payment_tx_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
+    INDEX idx_payment_tx_order (order_id)
 );
 
 -- User Tracking: moi dong la 1 su kien hanh vi (FE gui POST /api/tracking). user_id NULL = khach.

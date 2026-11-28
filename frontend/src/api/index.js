@@ -36,6 +36,13 @@ export const orderApi = {
   myOrder: (id) => data(api.get(`/api/orders/my/${id}`)),
 }
 
+export const paymentApi = {
+  config: () => data(api.get('/api/payments/config')),
+  createVnpay: (orderId) => data(api.post('/api/payments/vnpay/create', { orderId })),
+  // query: chuoi ?vnp_... VNPay gan vao returnUrl, chuyen nguyen ve backend de kiem chu ky
+  vnpayReturn: (query) => data(api.get(`/api/payments/vnpay/return${query}`)),
+}
+
 export const adminApi = {
   dashboard: () => data(api.get('/api/admin/dashboard')),
 

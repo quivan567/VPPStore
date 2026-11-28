@@ -59,10 +59,17 @@ FE cũng báo `API chưa có ở backend: GET /api/...` (console/thông báo) kh
   - Khách: `an@gmail.com` / `Customer@123` (hoặc `binh@gmail.com`)
 - **Đổi tài khoản/URL MariaDB** (mặc định `root`, `jdbc:mariadb://localhost:3306/stationery`): đặt `DB_USERNAME`, `DB_PASSWORD`, `DB_URL` trong `backend/.env`.
   `ddl-auto=update`: Hibernate tự thêm bảng/cột thiếu (vd. `tracking_events`) nhưng **không nạp dữ liệu mẫu**.
+  > Máy có cài **cả MySQL và MariaDB** (hay gặp trên macOS: MySQL chiếm 3306, MariaDB Homebrew chạy 3307): `jdbc:mariadb://` chỉ là tên driver, app sẽ vào server đang nghe ở cổng ghi trong URL.
+  > Lỗi `You have an error in your SQL syntax ... near 'if exists ...'` khi khởi động = app đang nối nhầm vào **MySQL** → đổi `DB_URL` sang đúng cổng MariaDB (vd. `jdbc:mariadb://localhost:3307/stationery`). Kiểm tra: `SELECT VERSION();` phải ra `...-MariaDB`.
 - **PostgreSQL/pgvector** (mặc định `postgres`, `jdbc:postgresql://localhost:5432/stationery_vector`): đặt `PG_USERNAME`, `PG_PASSWORD`, `PG_URL` trong `backend/.env`. Cần extension `vector` (file `database/pgvector-extensions.sql`). Bảng `vector_store` do Spring AI tạo khi start.
 
 - **Gửi email** (Gmail): bật xác minh 2 bước, tạo *App Password* tại https://myaccount.google.com/apppasswords rồi đặt `MAIL_USERNAME`, `MAIL_PASSWORD` trong `backend/.env`.
   Chưa đặt thì app vẫn chạy bình thường, chỉ ghi log "Chưa cấu hình mail".
+
+- **Thanh toán VNPay (sandbox)**: đăng ký tại https://sandbox.vnpayment.vn/devreg/ để nhận *TMN Code* + *Hash Secret*, đặt `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` trong `backend/.env` rồi khởi động lại backend.
+  Chưa đặt thì trang thanh toán chỉ cho chọn COD. Thẻ test (ngân hàng NCB): `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, OTP `123456`.
+  Chạy local VNPay không gọi được IPN vào `localhost` nên trang `/payment/vnpay-return` cũng cập nhật đơn (đã kiểm chữ ký). Muốn test IPN: public backend bằng ngrok và khai báo URL `.../api/payments/vnpay/ipn` trên trang merchant sandbox.
+  Chi tiết luồng, file liên quan và quy tắc khi sửa code: xem mục **[Thanh toán VNPay – dành cho thành viên](#thanh-toán-vnpay--dành-cho-thành-viên)**.
 
 Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`; ảnh trang chủ (Unsplash) lưu sẵn trong `frontend/public/images/` để demo không cần mạng.
 
@@ -81,6 +88,7 @@ Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/a
 | **Đặt hàng**: checkout `@Transactional`, lịch sử đơn (`/api/orders/**`), phát `OrderPlacedEvent` | ⬜ Thành viên |
 | **Admin API**: sản phẩm, loại, tài khoản, đơn hàng (`/api/admin/**`) và các điều kiện xóa | ⬜ Thành viên |
 | Gọi `ProductIndexer.reindexAsync()` sau khi thêm/sửa/xóa/ẩn sản phẩm (để chatbot cập nhật) | ⬜ Người làm Admin sản phẩm |
+| **Thanh toán VNPay** (`payment/`): checkout chọn `COD`/`VNPAY`, tạo link thanh toán (HMAC-SHA512), xử lý return + IPN (kiểm chữ ký, số tiền, idempotent), bảng `payment_transactions`, tự hủy + hoàn kho đơn quá hạn, FE trang kết quả + nút "Thanh toán lại", admin chặn sửa số lượng đơn online | ✅ Xong (sandbox) – nhánh `feature/payment` |
 
 Gợi ý cách chia còn lại: (1) Giỏ hàng + Checkout + đơn của tôi, (2) Admin sản phẩm/loại, (3) Admin đơn hàng, (4) Admin tài khoản.
 Mỗi người đối chiếu bảng endpoint tương ứng trong `docs/api-contract.md` và dùng `node scripts/check-api.mjs` để kiểm tra.
@@ -98,6 +106,75 @@ Mỗi người đối chiếu bảng endpoint tương ứng trong `docs/api-cont
   `events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(), order.getRecipientName(), order.getTotalAmount()))`
   (`ApplicationEventPublisher`). `MailListener` sẽ gửi mail sau khi commit; gửi lỗi không làm hỏng đơn hàng.
 - Tài khoản demo: `admin@vpp.vn / Admin@123`, `an@gmail.com / Customer@123`.
+
+## Thanh toán VNPay – dành cho thành viên
+
+Đặc tả endpoint/JSON: [`docs/api-contract.md` mục 4b](docs/api-contract.md). Phần dưới là luồng xử lý và những điều cần biết khi sửa code liên quan.
+
+### Luồng
+
+```
+Checkout (paymentMethod=VNPAY)  → đơn PENDING + UNPAID, đã trừ kho, phát OrderPlacedEvent
+  → FE POST /api/payments/vnpay/create {orderId}  → {paymentUrl, txnRef}   (tạo 1 dòng payment_transactions PENDING)
+  → trình duyệt sang cổng VNPay sandbox (trang có chữ "(Test)" là của VNPay, không sửa được)
+  → VNPay trả khách về FE /payment/vnpay-return?vnp_...  → FE gọi GET /api/payments/vnpay/return  → hiện kết quả
+  → (song song) VNPay gọi server-to-server GET /api/payments/vnpay/ipn
+  → thành công: payment_transactions SUCCESS, orders.payment_status = PAID   |  thất bại: FAILED, đơn vẫn UNPAID (khách bấm "Thanh toán lại")
+Quá app.vnpay.hold-minutes (30') vẫn UNPAID → PaymentExpiryJob hủy đơn + hoàn kho + ghi order_status_logs
+```
+
+- **Return và IPN dùng chung một hàm xử lý** (`VnPayService.process`): kiểm chữ ký → tìm giao dịch theo `vnp_TxnRef` (khóa dòng) → kiểm số tiền → chỉ cập nhật nếu giao dịch còn `PENDING`. Cái nào đến trước thì xử lý, cái đến sau chỉ đọc lại kết quả, nên **không bị cộng trùng**.
+- Mỗi lần bấm thanh toán (kể cả "Thanh toán lại") tạo một `txnRef` mới. Một đơn có thể có nhiều dòng `payment_transactions`, nhưng chỉ một dòng `SUCCESS`.
+- `/return` và `/ipn` để công khai vì VNPay/khách gọi mà không có session, nhưng dữ liệu luôn được kiểm chữ ký HMAC bằng `hashSecret`. `/create` thì bắt buộc đăng nhập và chỉ cho đơn của chính mình.
+
+### File liên quan
+
+| Nơi | File | Vai trò |
+|---|---|---|
+| BE | `payment/VnPayService.java` | Tạo link, xử lý return/IPN, bảng mã lỗi `vnp_ResponseCode` → tiếng Việt |
+| BE | `payment/VnPaySigner.java` | Sắp xếp + encode tham số, HMAC-SHA512, kiểm chữ ký (có test `VnPaySignerTest`) |
+| BE | `payment/PaymentController.java` | 4 endpoint `/api/payments/**` |
+| BE | `payment/PaymentExpiryJob.java` | `@Scheduled` mỗi 5 phút hủy đơn VNPay quá hạn |
+| BE | `payment/VnPayProperties.java`, `PaymentConfiguration.java` | Cấu hình `app.vnpay.*`, bật scheduling |
+| BE | `entity/PaymentMethod.java` (`COD`, `VNPAY`), `entity/PaymentStatus.java` (`UNPAID`, `PAID`), `entity/PaymentTransaction.java` | Kiểu dữ liệu |
+| BE | `order/CheckoutRequest.java`, `order/OrderService.java` | Nhận `paymentMethod`; chặn `VNPAY` khi chưa cấu hình |
+| BE | `admin/order/AdminOrderService.java` | Không cho sửa số lượng đơn online/đã thanh toán |
+| DB | `database/schema.sql` – bảng `payment_transactions` | Lịch sử từng lần thanh toán |
+| FE | `pages/customer/CheckoutPage.jsx` | Chọn phương thức (VNPay bị khóa khi `vnpayEnabled=false`), đặt xong thì chuyển sang VNPay |
+| FE | `pages/customer/PaymentResultPage.jsx` (route `/payment/vnpay-return`) | Gửi query về BE, hiện kết quả |
+| FE | `components/PayVnpayButton.jsx` | `redirectToVnpay()` + nút "Thanh toán lại" (trang kết quả, chi tiết đơn của khách) |
+| FE | `api/index.js` → `paymentApi` | Gọi API payment |
+
+### Cấu hình (`backend/.env`, không commit)
+
+| Biến | Mặc định | Ghi chú |
+|---|---|---|
+| `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` | trống | Trống = tắt VNPay, chỉ cho COD. Lấy từ email VNPay sau khi đăng ký sandbox |
+| `VNPAY_RETURN_URL` | `http://localhost:5173/payment/vnpay-return` | Đổi nếu FE chạy cổng/domain khác |
+| `VNPAY_PAY_URL` | URL sandbox | Chỉ đổi khi lên môi trường thật |
+| `app.vnpay.expire-minutes` / `hold-minutes` / `expiry-check-ms` | 15 / 30 / 300000 | Trong `application.properties`. Luôn giữ `expire-minutes < hold-minutes` để link hết hạn trước khi đơn bị hủy |
+
+Mỗi thành viên tự đăng ký tài khoản sandbox riêng hoặc dùng chung mã của nhóm (gửi riêng, **không** đưa lên Git).
+
+### Cách test
+
+1. Đặt `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` → restart backend → `GET /api/payments/config` trả `{"vnpayEnabled": true}`.
+2. Đăng nhập khách (`an@gmail.com` / `Customer@123`) → thêm giỏ → Thanh toán → chọn **VNPay** → Đặt hàng.
+3. Trên cổng VNPay chọn *Thẻ nội địa* → **NCB**, thẻ `9704198526191432198`, tên `NGUYEN VAN A`, ngày `07/15`, OTP `123456` → về trang kết quả "Thanh toán thành công", đơn hiện **Đã thanh toán**.
+4. Test thất bại: bấm *Hủy giao dịch* trên VNPay → kết quả mã `24`, đơn vẫn `UNPAID`, có nút "Thanh toán lại".
+5. Kiểm tra DB: `SELECT txn_ref, status, response_code FROM payment_transactions ORDER BY id DESC;`
+6. Unit test chữ ký (không cần DB): `./mvnw test -Dtest=VnPaySignerTest`.
+
+### Quy tắc khi làm phần liên quan
+
+- **Không tự set `paymentStatus = PAID`** cho đơn VNPay ở chỗ khác. Trạng thái thanh toán VNPay chỉ đổi qua `VnPayService` sau khi kiểm chữ ký. Đơn COD được đánh dấu `PAID` khi admin chuyển sang `COMPLETED` (`AdminOrderService`).
+  ⚠️ Hiện đoạn đó chưa phân biệt phương thức: admin chuyển một đơn **VNPAY chưa thanh toán** sang `COMPLETED` thì đơn cũng thành `PAID`. Người làm Admin đơn hàng nên chặn (chỉ set `PAID` khi `paymentMethod = COD`, hoặc không cho xác nhận/giao đơn VNPay còn `UNPAID`).
+- **Admin đơn hàng:** đơn `VNPAY` đã `PAID` mà bị hủy thì phải hoàn tiền thủ công trên merchant portal VNPay (code chưa gọi API hoàn tiền). Log backend có cảnh báo `can hoan tien` nếu tiền về sau khi đơn đã bị hủy.
+- **Không đổi số lượng/giá đơn online** sau khi đã tạo link: số tiền gửi VNPay sẽ lệch và bị từ chối với mã `04`.
+- **Sửa checkout/giỏ hàng:** giữ nguyên thứ tự "trừ kho → lưu đơn → phát `OrderPlacedEvent`"; đơn `VNPAY` phải tạo ở trạng thái `PENDING` + `UNPAID`, nếu không `/create` sẽ trả 400.
+- **Thêm phương thức mới** (MoMo, ZaloPay…): thêm giá trị vào `PaymentMethod`, sửa regex `^(COD|VNPAY)$` trong `CheckoutRequest`, tạo service riêng trong `payment/` theo mẫu `VnPayService` (ghi `payment_transactions` với `provider` tương ứng), rồi thêm lựa chọn ở `CheckoutPage.jsx`.
+- **Muốn test IPN thật:** `ngrok http 8080`, khai báo `https://<ngrok>/api/payments/vnpay/ipn` trên trang merchant sandbox.
+- Lỗi hay gặp: mã `97` (sai chữ ký) = sai `VNPAY_HASH_SECRET` hoặc có khoảng trắng thừa trong `.env`; nút VNPay bị mờ = chưa đặt mã hoặc chưa restart backend.
 
 ## Cấu trúc
 

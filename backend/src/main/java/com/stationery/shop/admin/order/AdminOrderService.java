@@ -11,6 +11,7 @@ import com.stationery.shop.entity.Order;
 import com.stationery.shop.entity.OrderItem;
 import com.stationery.shop.entity.OrderStatus;
 import com.stationery.shop.entity.OrderStatusLog;
+import com.stationery.shop.entity.PaymentMethod;
 import com.stationery.shop.entity.PaymentStatus;
 import com.stationery.shop.entity.User;
 import com.stationery.shop.repository.OrderRepository;
@@ -122,6 +123,9 @@ public class AdminOrderService {
 
     @Transactional
     public OrderDto updateStatus(Long id, StatusUpdateRequest req) {
+        // Khoa dong don: khong chay chong voi VnPayService.process / PaymentExpiryJob (mat cap nhat, hoan kho 2 lan)
+        orders.findForUpdateById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
         Order order = orders.findDetailById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
 
@@ -132,11 +136,18 @@ public class AdminOrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Không thể chuyển từ \"" + label(current) + "\" sang \"" + label(next) + "\"");
         }
+        boolean cod = PaymentMethod.COD.name().equals(order.getPaymentMethod());
+        // Don online chua thanh toan: chi duoc huy (hoac cho khach thanh toan / job tu huy)
+        if (!cod && order.getPaymentStatus() != PaymentStatus.PAID && next != OrderStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Đơn thanh toán online chưa được thanh toán, chưa thể chuyển sang \"" + label(next) + "\"");
+        }
 
         if (next == OrderStatus.CANCELLED) {
             restoreStock(order);
         }
-        if (next == OrderStatus.COMPLETED) {
+        // Chi don COD moi thu tien khi giao xong; don VNPay chi VnPayService.process duoc set PAID
+        if (next == OrderStatus.COMPLETED && cod) {
             order.setPaymentStatus(PaymentStatus.PAID);
         }
 
@@ -148,12 +159,19 @@ public class AdminOrderService {
 
     @Transactional
     public OrderDto updateItemQuantity(Long orderId, Long itemId, ItemQuantityRequest req) {
+        orders.findForUpdateById(orderId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
         Order order = orders.findDetailById(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
 
         if (order.getOrderStatus() != OrderStatus.PENDING && order.getOrderStatus() != OrderStatus.CONFIRMED) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Chỉ được sửa số lượng khi đơn đang chờ xác nhận hoặc đã xác nhận");
+        }
+        // Don online: so tien da gui sang VNPay (hoac da thu) - doi so luong se lech so tien
+        if (order.getPaymentStatus() == PaymentStatus.PAID || !"COD".equals(order.getPaymentMethod())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Không thể sửa số lượng đơn thanh toán online");
         }
 
         OrderItem item = order.getItems().stream()

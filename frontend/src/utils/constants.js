@@ -39,6 +39,7 @@ export const PAYMENT_STATUS = {
 
 export const PAYMENT_METHOD = {
   COD: 'Thanh toán khi nhận hàng (COD)',
+  VNPAY: 'Thanh toán online qua VNPay',
 }
 
 // Luong chuyen trang thai hop le (Admin cap nhat don hang)

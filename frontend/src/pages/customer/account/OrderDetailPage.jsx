@@ -5,6 +5,8 @@ import { useAsync } from '../../../components/useAsync'
 import OrderTracker from '../../../components/OrderTracker'
 import { ErrorState, OrderStatusBadge, PaymentBadge, Spinner } from '../../../components/ui'
 import { formatDateTime, formatMoney } from '../../../utils/format'
+import { PAYMENT_METHOD } from '../../../utils/constants'
+import PayVnpayButton from '../../../components/PayVnpayButton'
 
 export default function OrderDetailPage() {
   const { id } = useParams()
@@ -45,10 +47,16 @@ export default function OrderDetailPage() {
         </div>
         <div className="card p-5">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Thanh toán</h2>
-          <p className="text-sm text-slate-800">Thanh toán khi nhận hàng (COD)</p>
+          <p className="text-sm text-slate-800">{PAYMENT_METHOD[order.paymentMethod] ?? order.paymentMethod}</p>
           <p className="mt-1 text-sm text-slate-600">
             Tổng tiền: <strong className="text-red-600">{formatMoney(order.totalAmount)}</strong>
           </p>
+          {order.paymentMethod === 'VNPAY' && order.paymentStatus === 'UNPAID' && order.orderStatus === 'PENDING' && (
+            <div className="mt-3">
+              <p className="mb-2 text-xs text-amber-700">Đơn chưa được thanh toán. Đơn sẽ tự hủy nếu không thanh toán trong 30 phút kể từ khi đặt.</p>
+              <PayVnpayButton orderId={order.id} />
+            </div>
+          )}
         </div>
       </div>
 

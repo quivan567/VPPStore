@@ -7,8 +7,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -83,4 +85,20 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                             @Param("from") LocalDateTime from,
                             @Param("to") LocalDateTime to,
                             Pageable pageable);
+
+    /** Khoa dong don (SELECT ... FOR UPDATE): thanh toan VNPay va job tu huy don khong chay chong nhau. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id")
+    Optional<Order> findForUpdateById(@Param("id") Long id);
+
+    /** Id cac don dang cho thanh toan online qua han (job tu huy + hoan kho). */
+    @Query("""
+            select o.id from Order o
+            where o.paymentMethod = :method and o.paymentStatus = :paymentStatus
+              and o.orderStatus = :status and o.orderDate < :before
+            """)
+    List<Long> findIdsAwaitingPayment(@Param("method") String method,
+                                      @Param("paymentStatus") PaymentStatus paymentStatus,
+                                      @Param("status") OrderStatus status,
+                                      @Param("before") LocalDateTime before);
 }
