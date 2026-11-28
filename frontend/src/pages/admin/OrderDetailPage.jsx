@@ -7,7 +7,7 @@ import { errorMessage } from '../../api/client'
 import { useAsync } from '../../components/useAsync'
 import OrderTracker from '../../components/OrderTracker'
 import { ConfirmDialog, ErrorState, OrderStatusBadge, PageHeader, PaymentBadge, QuantityInput, Spinner } from '../../components/ui'
-import { ORDER_STATUS, ORDER_TRANSITIONS } from '../../utils/constants'
+import { ORDER_STATUS, ORDER_TRANSITIONS, PAYMENT_METHOD } from '../../utils/constants'
 import { formatDateTime, formatMoney } from '../../utils/format'
 
 export default function AdminOrderDetailPage() {
@@ -22,7 +22,8 @@ export default function AdminOrderDetailPage() {
   if (error || !order) return <ErrorState message={error ?? 'Không tìm thấy đơn hàng'} onRetry={reload} />
 
   const transitions = ORDER_TRANSITIONS[order.orderStatus] ?? []
-  const canEditItems = ['PENDING', 'CONFIRMED'].includes(order.orderStatus)
+  // Don online: so tien da gui sang VNPay -> khong cho sua so luong (backend cung chan)
+  const canEditItems = ['PENDING', 'CONFIRMED'].includes(order.orderStatus) && order.paymentMethod === 'COD' && order.paymentStatus !== 'PAID'
 
   const applyStatus = async () => {
     setBusy(true)
@@ -98,13 +99,14 @@ export default function AdminOrderDetailPage() {
           <p className="text-sm font-medium text-slate-800">{order.recipientName} - {order.phone}</p>
           <p className="text-sm text-slate-600">{order.shippingAddress}</p>
           {order.note && <p className="mt-2 text-sm italic text-slate-500">Ghi chú: {order.note}</p>}
+          <p className="mt-2 text-sm text-slate-600">Thanh toán: {PAYMENT_METHOD[order.paymentMethod] ?? order.paymentMethod}</p>
         </div>
       </div>
 
       <div className="card mt-4 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h2 className="text-base font-semibold text-slate-800">Sản phẩm trong đơn</h2>
-          {!canEditItems && <span className="text-xs text-slate-500">Chỉ sửa được số lượng khi đơn chờ xác nhận / đã xác nhận</span>}
+          {!canEditItems && <span className="text-xs text-slate-500">Chỉ sửa được số lượng đơn COD đang chờ xác nhận / đã xác nhận</span>}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px]">
@@ -165,9 +167,13 @@ export default function AdminOrderDetailPage() {
         title="Xác nhận cập nhật trạng thái"
         message={
           pending === 'CANCELLED'
-            ? 'Hủy đơn hàng sẽ hoàn lại số lượng sản phẩm vào kho. Bạn có chắc chắn?'
+            ? order.paymentStatus === 'PAID' && order.paymentMethod !== 'COD'
+              ? 'Đơn đã thanh toán qua VNPay: hủy đơn sẽ hoàn kho nhưng bạn cần hoàn tiền cho khách thủ công. Bạn có chắc chắn?'
+              : 'Hủy đơn hàng sẽ hoàn lại số lượng sản phẩm vào kho. Bạn có chắc chắn?'
             : pending === 'COMPLETED'
-              ? 'Đơn hàng sẽ được đánh dấu hoàn thành và đã thanh toán (COD). Bạn có chắc chắn?'
+              ? order.paymentMethod === 'COD'
+                ? 'Đơn hàng sẽ được đánh dấu hoàn thành và đã thanh toán (COD). Bạn có chắc chắn?'
+                : 'Đơn hàng sẽ được đánh dấu hoàn thành. Bạn có chắc chắn?'
               : `Chuyển đơn hàng sang trạng thái "${ORDER_STATUS[pending]?.label}"?`
         }
         danger={pending === 'CANCELLED'}

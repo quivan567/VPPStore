@@ -11,6 +11,7 @@ import ProductListPage from './pages/customer/ProductListPage'
 import ProductDetailPage from './pages/customer/ProductDetailPage'
 import CartPage from './pages/customer/CartPage'
 import CheckoutPage from './pages/customer/CheckoutPage'
+import PaymentResultPage from './pages/customer/PaymentResultPage'
 import OrderSuccessPage from './pages/customer/OrderSuccessPage'
 import AccountLayout from './pages/customer/account/AccountLayout'
 import ProfilePage from './pages/customer/account/ProfilePage'
@@ -50,6 +51,8 @@ export default function App() {
           <Route path="products" element={<ProductListPage />} />
           <Route path="products/:id" element={<ProductDetailPage />} />
           <Route path="cart" element={<CartPage />} />
+          {/* VNPay chuyen ve (cong khai: phien dang nhap co the da het han khi khach thanh toan lau) */}
+          <Route path="payment/vnpay-return" element={<PaymentResultPage />} />
 
           {/* Can dang nhap (Customer hoac Admin) */}
           <Route element={<ProtectedRoute />}>

@@ -46,7 +46,7 @@ public class Order {
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 0)
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
-    /** Chi ho tro COD. */
+    /** COD | VNPAY (xem PaymentMethod). */
     @Column(name = "payment_method", nullable = false, length = 20)
     private String paymentMethod = "COD";
 

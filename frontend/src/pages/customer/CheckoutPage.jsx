@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Banknote, Loader2 } from 'lucide-react'
+import { Banknote, CreditCard, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { orderApi } from '../../api'
+import { orderApi, paymentApi } from '../../api'
+import { redirectToVnpay } from '../../components/PayVnpayButton'
 import { errorMessage, fieldErrors } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
@@ -24,6 +25,15 @@ export default function CheckoutPage() {
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('COD')
+  const [vnpayEnabled, setVnpayEnabled] = useState(false)
+
+  useEffect(() => {
+    paymentApi
+      .config()
+      .then((c) => setVnpayEnabled(!!c.vnpayEnabled))
+      .catch(() => setVnpayEnabled(false))
+  }, [])
 
   if (loading) return <Spinner className="py-24" />
   // Gio hang trong (va chua vua dat hang xong) -> ve gio hang
@@ -53,11 +63,23 @@ export default function CheckoutPage() {
         phone: form.phone.trim(),
         shippingAddress: form.shippingAddress.trim(),
         note: form.note.trim(),
-        paymentMethod: 'COD',
+        paymentMethod,
       })
-      trackEvent('purchase', { orderId: order.id, total: order.totalAmount })
+      trackEvent('purchase', { orderId: order.id, total: order.totalAmount, paymentMethod })
       setDone(true)
-      await refresh() // backend da xoa gio hang trong Session
+      await refresh() // backend da xoa gio hang
+      if (paymentMethod === 'VNPAY') {
+        try {
+          toast.loading('Đang chuyển sang cổng VNPay...')
+          await redirectToVnpay(order.id)
+        } catch (err) {
+          // Don da tao: dua khach toi chi tiet don de bam "Thanh toan lai"
+          toast.dismiss()
+          toast.error(errorMessage(err))
+          navigate(`/account/orders/${order.id}`, { replace: true })
+        }
+        return
+      }
       toast.success('Đặt hàng thành công!')
       navigate(`/order-success/${order.id}`, { replace: true, state: { order } })
     } catch (err) {
@@ -98,15 +120,30 @@ export default function CheckoutPage() {
 
           <section className="card p-5">
             <h2 className="mb-3 text-base font-semibold text-slate-800">Phương thức thanh toán</h2>
-            <div className="flex items-center gap-3 rounded-xl border-2 border-ink bg-paper p-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
-                <Banknote size={20} />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-slate-800">Thanh toán khi nhận hàng (COD)</p>
-                <p className="text-xs text-slate-500">Bạn kiểm tra hàng và thanh toán tiền mặt cho nhân viên giao hàng.</p>
-              </div>
+            <div className="space-y-3" role="radiogroup" aria-label="Phương thức thanh toán">
+              <PaymentOption
+                value="COD"
+                selected={paymentMethod}
+                onSelect={setPaymentMethod}
+                icon={<Banknote size={20} />}
+                title="Thanh toán khi nhận hàng (COD)"
+                desc="Bạn kiểm tra hàng và thanh toán tiền mặt cho nhân viên giao hàng."
+              />
+              <PaymentOption
+                value="VNPAY"
+                selected={paymentMethod}
+                onSelect={setPaymentMethod}
+                disabled={!vnpayEnabled}
+                icon={<CreditCard size={20} />}
+                title="Thanh toán online qua VNPay"
+                desc={
+                  vnpayEnabled
+                    ? 'Thẻ ATM nội địa, Internet Banking, QR, thẻ quốc tế. Bạn sẽ được chuyển sang cổng VNPay (môi trường sandbox).'
+                    : 'Cửa hàng chưa cấu hình VNPay.'
+                }
+              />
             </div>
+            {errors.paymentMethod && <p className="mt-2 text-xs text-red-600">{errors.paymentMethod}</p>}
           </section>
         </div>
 
@@ -133,7 +170,7 @@ export default function CheckoutPage() {
             </div>
             <button type="submit" disabled={submitting} className="btn-primary mt-5 w-full py-3">
               {submitting && <Loader2 className="animate-spin" size={17} />}
-              Xác nhận đặt hàng
+              {paymentMethod === 'VNPAY' ? 'Đặt hàng và thanh toán VNPay' : 'Xác nhận đặt hàng'}
             </button>
             <Link to="/cart" className="btn-ghost mt-2 w-full">
               Quay lại giỏ hàng
@@ -142,5 +179,29 @@ export default function CheckoutPage() {
         </aside>
       </form>
     </div>
+  )
+}
+
+function PaymentOption({ value, selected, onSelect, icon, title, desc, disabled = false }) {
+  const active = selected === value
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      disabled={disabled}
+      onClick={() => onSelect(value)}
+      className={`flex w-full items-center gap-3 rounded-xl border-2 p-4 text-left transition ${
+        active ? 'border-ink bg-paper' : 'border-slate-200 hover:border-slate-300'
+      } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+    >
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${active ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+        {icon}
+      </span>
+      <div>
+        <p className="text-sm font-semibold text-slate-800">{title}</p>
+        <p className="text-xs text-slate-500">{desc}</p>
+      </div>
+    </button>
   )
 }

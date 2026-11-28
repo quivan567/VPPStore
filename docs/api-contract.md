@@ -79,9 +79,24 @@ Tất cả trả về **Cart** mới nhất.
 
 | Method | Path | Body | Ghi chú |
 |---|---|---|---|
-| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?}` | 201 Order. Giỏ rỗng → 400. `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (COD, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
+| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?,paymentMethod?}` (`COD` mặc định \| `VNPAY`) | 201 Order. Giỏ rỗng → 400. VNPAY khi chưa cấu hình → 400 (`errors.paymentMethod`). `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (`paymentMethod`, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
 | GET | `/api/orders/my` | – | Mảng Order của chính mình, mới nhất trước. |
 | GET | `/api/orders/my/{id}` | – | Chỉ đơn của mình (404 nếu của người khác). |
+
+## 4b. Thanh toán online – VNPay sandbox (`payment/`)
+
+Luồng: checkout với `paymentMethod: "VNPAY"` → FE gọi `POST /api/payments/vnpay/create` → chuyển trình duyệt sang `paymentUrl` → VNPay chuyển khách về `/payment/vnpay-return?vnp_...` (FE) và gọi IPN (server-to-server).
+Mọi dữ liệu VNPay gửi về được kiểm chữ ký HMAC-SHA512 + số tiền; cập nhật idempotent (bảng `payment_transactions`, mỗi lần bấm thanh toán = 1 `txnRef`).
+Đơn VNPay chưa thanh toán sau `app.vnpay.hold-minutes` (30 phút) → hệ thống tự hủy + hoàn kho (`PaymentExpiryJob`).
+
+| Method | Path | Quyền | Body / Query | Trả về |
+|---|---|---|---|---|
+| GET | `/api/payments/config` | công khai | – | `{vnpayEnabled}` (false nếu chưa đặt `VNPAY_TMN_CODE`/`VNPAY_HASH_SECRET`) |
+| POST | `/api/payments/vnpay/create` | đăng nhập | `{orderId}` | `{paymentUrl, txnRef}`. Chỉ đơn của mình, `VNPAY`, `UNPAID`, `PENDING`, chưa quá hạn; sai → 400/404; chưa cấu hình → 503. Dùng cả cho "Thanh toán lại". |
+| GET | `/api/payments/vnpay/return` | công khai | nguyên query `vnp_*` VNPay trả về | `{success, orderId, orderCode, responseCode, message}`. Sai chữ ký → `responseCode: "97"`. |
+| GET | `/api/payments/vnpay/ipn` | công khai | query `vnp_*` | `{RspCode, Message}` theo chuẩn VNPay (`00` ok, `01` không thấy GD, `02` đã xử lý, `04` sai tiền, `97` sai chữ ký). |
+
+Admin: đơn online không được sửa số lượng (lệch số tiền đã thanh toán). Hủy đơn VNPay đã `PAID` → hoàn kho, **hoàn tiền làm thủ công** trên cổng VNPay.
 
 ## 5. Quản trị (`ADMIN`)
 

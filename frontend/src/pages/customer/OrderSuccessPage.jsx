@@ -4,6 +4,7 @@ import { orderApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import { ErrorState, Spinner } from '../../components/ui'
 import { formatDateTime, formatMoney } from '../../utils/format'
+import { PAYMENT_METHOD } from '../../utils/constants'
 
 export default function OrderSuccessPage() {
   const { id } = useParams()
@@ -34,7 +35,10 @@ export default function OrderSuccessPage() {
             <span className="text-slate-500">Ngày đặt</span>
             <span>{formatDateTime(order.orderDate)}</span>
             <span className="text-slate-500">Thanh toán</span>
-            <span>Thanh toán khi nhận hàng (COD)</span>
+            <span>
+              {PAYMENT_METHOD[order.paymentMethod] ?? order.paymentMethod}
+              {order.paymentMethod === 'VNPAY' && order.paymentStatus === 'PAID' && ' - Đã thanh toán'}
+            </span>
           </div>
           <ul className="divide-y divide-slate-100">
             {order.items.map((i) => (

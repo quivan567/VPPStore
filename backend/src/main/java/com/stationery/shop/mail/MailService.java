@@ -58,7 +58,7 @@ public class MailService {
         send(to, "Chào mừng bạn đến với " + shopName, body);
     }
 
-    /** Email xac nhan don hang (thanh toan COD). */
+    /** Email xac nhan don hang (COD hoac VNPay). */
     public void sendOrderConfirmation(OrderPlacedEvent e) {
         String body = """
                 <p>Xin chào <b>%s</b>,</p>
@@ -66,11 +66,13 @@ public class MailService {
                 <table style="border-collapse:collapse">
                   <tr><td style="padding:4px 16px 4px 0;color:#64748b">Mã đơn hàng</td><td><b>%s</b></td></tr>
                   <tr><td style="padding:4px 16px 4px 0;color:#64748b">Tổng thanh toán</td><td><b>%s</b></td></tr>
-                  <tr><td style="padding:4px 16px 4px 0;color:#64748b">Hình thức</td><td>Thanh toán khi nhận hàng (COD)</td></tr>
+                  <tr><td style="padding:4px 16px 4px 0;color:#64748b">Hình thức</td><td>%s</td></tr>
                 </table>
                 <p>Bạn có thể xem chi tiết và theo dõi trạng thái đơn tại mục <b>Tài khoản → Đơn hàng</b>.</p>
                 <p><a href="%s/account/orders" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Xem đơn hàng</a></p>
-                """.formatted(esc(e.recipientName()), esc(shopName), esc(e.orderCode()), money(e.totalAmount()), esc(shopUrl));
+                """.formatted(esc(e.recipientName()), esc(shopName), esc(e.orderCode()), money(e.totalAmount()),
+                "VNPAY".equals(e.paymentMethod()) ? "Thanh toán online qua VNPay" : "Thanh toán khi nhận hàng (COD)",
+                esc(shopUrl));
         send(e.email(), "Xác nhận đơn hàng " + e.orderCode(), body);
     }
 

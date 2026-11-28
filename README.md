@@ -64,6 +64,10 @@ FE cũng báo `API chưa có ở backend: GET /api/...` (console/thông báo) kh
 - **Gửi email** (Gmail): bật xác minh 2 bước, tạo *App Password* tại https://myaccount.google.com/apppasswords rồi đặt `MAIL_USERNAME`, `MAIL_PASSWORD` trong `backend/.env`.
   Chưa đặt thì app vẫn chạy bình thường, chỉ ghi log "Chưa cấu hình mail".
 
+- **Thanh toán VNPay (sandbox)**: đăng ký tại https://sandbox.vnpayment.vn/devreg/ để nhận *TMN Code* + *Hash Secret*, đặt `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` trong `backend/.env` rồi khởi động lại backend.
+  Chưa đặt thì trang thanh toán chỉ cho chọn COD. Thẻ test (ngân hàng NCB): `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, OTP `123456`.
+  Chạy local VNPay không gọi được IPN vào `localhost` nên trang `/payment/vnpay-return` cũng cập nhật đơn (đã kiểm chữ ký). Muốn test IPN: public backend bằng ngrok và khai báo URL `.../api/payments/vnpay/ipn` trên trang merchant sandbox.
+
 Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`; ảnh trang chủ (Unsplash) lưu sẵn trong `frontend/public/images/` để demo không cần mạng.
 
 ## Phân vai (đã làm / việc còn lại)

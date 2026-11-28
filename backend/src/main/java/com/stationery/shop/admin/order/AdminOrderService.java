@@ -155,6 +155,11 @@ public class AdminOrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Chỉ được sửa số lượng khi đơn đang chờ xác nhận hoặc đã xác nhận");
         }
+        // Don online: so tien da gui sang VNPay (hoac da thu) - doi so luong se lech so tien
+        if (order.getPaymentStatus() == PaymentStatus.PAID || !"COD".equals(order.getPaymentMethod())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Không thể sửa số lượng đơn thanh toán online");
+        }
 
         OrderItem item = order.getItems().stream()
                 .filter(i -> i.getId().equals(itemId))
