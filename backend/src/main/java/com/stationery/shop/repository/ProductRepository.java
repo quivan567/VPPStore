@@ -4,6 +4,7 @@ import com.stationery.shop.entity.Product;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -38,4 +39,20 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             order by p.quantity asc, p.id asc
             """)
     List<Product> findLowStock(@Param("threshold") int threshold, Pageable pageable);
+
+    /**
+     * Checkout: tru kho nguyen tu (kiem tra + tru trong 1 cau UPDATE) de chong ban vuot kho khi dat dong thoi.
+     * Tra ve 0 neu san pham da an hoac khong du hang. Khong clear persistence context (giu entity khac con managed).
+     */
+    @Modifying
+    @Query("update Product p set p.quantity = p.quantity - :qty where p.id = :id and p.status = true and p.quantity >= :qty")
+    int decreaseStock(@Param("id") Long id, @Param("qty") int qty);
+
+    /**
+     * Ton kho moi nhat da commit - dung cho thong bao loi checkout.
+     * Checkout chay READ_COMMITTED nen cau doc thuong da thay ban moi nhat; FOR UPDATE chi la lop bao hiem
+     * neu ham duoc goi trong transaction REPEATABLE READ (doc thuong khi do co the thay so cu theo snapshot).
+     */
+    @Query(value = "select quantity from products where id = :id for update", nativeQuery = true)
+    Optional<Integer> findQuantityById(@Param("id") Long id);
 }

@@ -1,28 +1,127 @@
 package com.stationery.shop.order;
 
 import com.stationery.shop.auth.CurrentUser;
+import com.stationery.shop.cart.CartDtos.CartDto;
+import com.stationery.shop.cart.CartDtos.CartItemDto;
+import com.stationery.shop.cart.CartService;
 import com.stationery.shop.config.ApiException;
 import com.stationery.shop.dto.OrderDto;
+import com.stationery.shop.entity.Order;
+import com.stationery.shop.entity.OrderItem;
+import com.stationery.shop.entity.Product;
+import com.stationery.shop.entity.User;
 import com.stationery.shop.repository.OrderRepository;
+import com.stationery.shop.repository.ProductRepository;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * Don hang cua khach dang dang nhap. Map sang OrderDto ngay trong transaction vi open-in-view=false.
- * (Checkout se duoc them vao day o buoc sau.)
+ * Dat hang (checkout) va don hang cua khach dang dang nhap.
+ * Map sang OrderDto ngay trong transaction vi open-in-view=false.
  */
 @Service
 public class OrderService {
 
-    private final OrderRepository orders;
-    private final CurrentUser currentUser;
+    private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
 
-    public OrderService(OrderRepository orders, CurrentUser currentUser) {
+    private final OrderRepository orders;
+    private final ProductRepository products;
+    private final CartService cartService;
+    private final CurrentUser currentUser;
+    private final ApplicationEventPublisher events;
+
+    public OrderService(OrderRepository orders, ProductRepository products, CartService cartService,
+                        CurrentUser currentUser, ApplicationEventPublisher events) {
         this.orders = orders;
+        this.products = products;
+        this.cartService = cartService;
         this.currentUser = currentUser;
+        this.events = events;
+    }
+
+    /**
+     * Tao don COD tu gio hang (luu DB) cua user hien tai.
+     * CartService co @Transactional (REQUIRED) nen getCart/clearCart tham gia chung transaction nay:
+     * loi o bat ky buoc nao -> rollback ca tru kho, luu don va xoa gio.
+     * KHONG try/catch nuot ApiException tu CartService (transaction da bi danh dau rollback-only).
+     *
+     * READ_COMMITTED (khong dung REPEATABLE READ mac dinh): MariaDB 11.6+ bat innodb_snapshot_isolation=ON,
+     * o REPEATABLE READ neu 2 nguoi cung mua mon cuoi thi UPDATE tru kho cua nguoi den sau nem loi 1020
+     * "Record has changed since last read" (-> 500) thay vi doc lai dong moi nhat. O READ_COMMITTED,
+     * UPDATE cho transaction kia commit roi xet lai dieu kien tren du lieu moi -> 0 dong -> tra 400 "het hang".
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderDto checkout(CheckoutRequest req, HttpSession session) {
+        User user = currentUser.requireEntity();
+
+        CartDto cart = cartService.getCart(session);
+        if (cart.items().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Giỏ hàng đang trống");
+        }
+
+        Order order = new Order();
+        order.setUser(user);
+        order.setRecipientName(req.recipientName().trim());
+        order.setPhone(req.phone().trim());
+        order.setShippingAddress(req.shippingAddress().trim());
+        order.setNote(req.note() == null || req.note().isBlank() ? null : req.note().trim());
+
+        // Sap xep theo productId: moi transaction khoa cac dong products theo cung thu tu -> tranh deadlock
+        List<CartItemDto> cartItems = cart.items().stream()
+                .sorted(Comparator.comparing(CartItemDto::productId))
+                .toList();
+
+        BigDecimal total = BigDecimal.ZERO;
+        for (CartItemDto ci : cartItems) {
+            int qty = ci.quantity();
+            Product product = products.findActiveById(ci.productId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST,
+                            "Sản phẩm \"" + ci.name() + "\" đã ngừng bán, vui lòng xóa khỏi giỏ hàng"));
+
+            // Kiem tra + tru kho nguyen tu; 0 dong = khong du hang (hoac vua bi an)
+            if (products.decreaseStock(product.getId(), qty) == 0) {
+                throw outOfStock(product);
+            }
+
+            // Gia va ten lay tu DB tai thoi diem mua, khong tin gia trong gio
+            BigDecimal unitPrice = product.getPrice();
+            BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(qty));
+
+            OrderItem item = new OrderItem();
+            item.setOrder(order);
+            item.setProduct(product);
+            item.setProductName(product.getName());
+            item.setUnitPrice(unitPrice);
+            item.setQuantity(qty);
+            item.setSubtotal(subtotal);
+            order.getItems().add(item);
+            total = total.add(subtotal);
+        }
+        order.setTotalAmount(total);
+        // paymentMethod = COD, UNPAID, PENDING, orderDate: gia tri mac dinh trong entity Order
+
+        // Ma tam (duy nhat) de INSERT, sau do doi thanh VPP-yyyyMMdd-NNNN theo id (id duy nhat -> ma khong trung)
+        order.setOrderCode("TMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
+        orders.saveAndFlush(order);
+        order.setOrderCode("VPP-%s-%04d".formatted(order.getOrderDate().format(CODE_DATE), order.getId()));
+
+        // MailListener chi gui sau khi commit (AFTER_COMMIT + @Async)
+        events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(),
+                order.getRecipientName(), order.getTotalAmount()));
+
+        cartService.clearCart(session);
+
+        return OrderDto.from(order, false);
     }
 
     /** Tat ca don cua minh, moi nhat truoc (FE tu loc theo trang thai). */
@@ -39,5 +138,14 @@ public class OrderService {
         return orders.findByIdAndUserId(id, currentUser.requireId())
                 .map(o -> OrderDto.from(o, false))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+    }
+
+    /** Doc lai ton kho thuc te tu DB (entity trong persistence context co the da cu) de bao loi ro rang. */
+    private ApiException outOfStock(Product product) {
+        int stock = products.findQuantityById(product.getId()).orElse(0);
+        String message = stock <= 0
+                ? "Sản phẩm \"" + product.getName() + "\" đã hết hàng"
+                : "Sản phẩm \"" + product.getName() + "\" chỉ còn " + stock + " sản phẩm";
+        return new ApiException(HttpStatus.BAD_REQUEST, message);
     }
 }
