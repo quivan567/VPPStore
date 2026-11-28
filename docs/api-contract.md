@@ -98,11 +98,13 @@ Tất cả trả về **Cart** mới nhất.
 ### Sản phẩm
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | `/api/admin/products?q&categoryId&status&page&size` | Gồm cả sản phẩm ẩn. `q` tìm theo tên hoặc id. |
+| GET | `/api/admin/products/stats` | `totalProducts`, `activeProducts`, `lowStockProducts` (1–20), `outOfStockProducts`. |
+| GET | `/api/admin/products?q&categoryId&status&stock&minPrice&maxPrice&sort&page&size` | Gồm SP ẩn. `q`: tên/id/SKU `SP-12`. `stock`: `IN_STOCK`\|`LOW`\|`OUT`. `sort`: `newest`\|`oldest`\|`price_asc`\|`price_desc`\|`name`\|`stock_asc`. Có `createdAt`/`updatedAt`. |
 | GET | `/api/admin/products/{id}` | |
 | POST | `/api/admin/products` | `{name,description,price,quantity,imageUrl,categoryId,status}` → 201. Validate: tên bắt buộc, price > 0, quantity ≥ 0 (nguyên), loại tồn tại. |
 | PUT | `/api/admin/products/{id}` | Cùng body. |
 | PATCH | `/api/admin/products/{id}/status` | `{status:boolean}` (ẩn/hiện). |
+| PATCH | `/api/admin/products/{id}/stock` | `{type:INCREASE\|DECREASE, quantity≥1, reason?}`. |
 | DELETE | `/api/admin/products/{id}` | 204. **409** nếu sản phẩm đã nằm trong đơn hàng nào. |
 
 > Sau khi tạo/sửa/xóa/ẩn sản phẩm, gọi `ProductIndexer.reindexAsync()` để chatbot cập nhật dữ liệu RAG.
@@ -116,13 +118,17 @@ Tất cả trả về **Cart** mới nhất.
 | PATCH | `/api/admin/categories/{id}/status` | `{status}` |
 | DELETE | `/api/admin/categories/{id}` | **409** nếu còn sản phẩm. |
 
-### Tài khoản
+### Tài khoản (khách hàng)
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | `/api/admin/users?q&role&page&size` | Tìm theo tên/email/sđt; có `orderCount`. Không trả mật khẩu. |
-| GET | `/api/admin/users/{id}` | |
+| GET | `/api/admin/users/stats` | `totalCustomers`, `newCustomers` (7 ngày), `activeCustomers`, `lockedCustomers`, `newCustomersChangePct`. Chỉ đếm `role=CUSTOMER`. |
+| GET | `/api/admin/users?q&name&email&phone&role&status&from&to&sort&page&size` | `q`: tên/email/sđt. `sort`: `newest`\|`oldest`\|`name`. Có `orderCount`. Không trả mật khẩu. |
+| GET | `/api/admin/users/{id}` | Chi tiết + `orderCount`, `totalSpent` (đơn COMPLETED), `completedOrders`, `processingOrders` (CONFIRMED+SHIPPING), `addresses` (địa chỉ hồ sơ + địa chỉ giao từ đơn), `orders` (tóm tắt). |
 | PUT | `/api/admin/users/{id}` | `{fullName,phone,address,status}`; không được khóa chính mình. |
+| PATCH | `/api/admin/users/{id}/status` | `{status:boolean}` — khóa/mở khóa; không được khóa chính mình. |
 | DELETE | `/api/admin/users/{id}` | 204. **409** nếu đã có đơn hàng; không được xóa chính mình (400). |
+
+> Hệ thống không có giới tính, ngày sinh, avatar riêng, hay trạng thái “chờ xác minh”. `status=true` = đang hoạt động, `false` = đã khóa. Địa chỉ giao lấy từ `users.address` và các `orders.shipping_address`.
 
 ### Đơn hàng
 | Method | Path | Ghi chú |

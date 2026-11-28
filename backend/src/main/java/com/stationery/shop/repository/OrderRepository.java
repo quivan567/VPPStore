@@ -24,6 +24,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     /** Admin xoa tai khoan: da co don hang thi khong cho xoa (409). */
     boolean existsByUserId(Long userId);
 
+    long countByUserId(Long userId);
+
+    /** [userId, count] — dem don hang theo danh sach user (tranh N+1 o danh sach admin). */
+    @Query("select o.user.id, count(o) from Order o where o.user.id in :ids group by o.user.id")
+    List<Object[]> countGroupedByUserIds(@Param("ids") List<Long> ids);
+
     /** Tong tien cac don co trang thai chi dinh (0 neu khong co don nao). */
     @Query("select coalesce(sum(o.totalAmount), 0) from Order o where o.orderStatus = :status")
     BigDecimal sumTotalByStatus(@Param("status") OrderStatus status);

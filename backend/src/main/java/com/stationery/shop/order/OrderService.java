@@ -8,9 +8,12 @@ import com.stationery.shop.config.ApiException;
 import com.stationery.shop.dto.OrderDto;
 import com.stationery.shop.entity.Order;
 import com.stationery.shop.entity.OrderItem;
+import com.stationery.shop.entity.OrderStatus;
+import com.stationery.shop.entity.OrderStatusLog;
 import com.stationery.shop.entity.Product;
 import com.stationery.shop.entity.User;
 import com.stationery.shop.repository.OrderRepository;
+import com.stationery.shop.repository.OrderStatusLogRepository;
 import com.stationery.shop.repository.ProductRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,14 +38,16 @@ public class OrderService {
     private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final OrderRepository orders;
+    private final OrderStatusLogRepository statusLogs;
     private final ProductRepository products;
     private final CartService cartService;
     private final CurrentUser currentUser;
     private final ApplicationEventPublisher events;
 
-    public OrderService(OrderRepository orders, ProductRepository products, CartService cartService,
-                        CurrentUser currentUser, ApplicationEventPublisher events) {
+    public OrderService(OrderRepository orders, OrderStatusLogRepository statusLogs, ProductRepository products,
+                        CartService cartService, CurrentUser currentUser, ApplicationEventPublisher events) {
         this.orders = orders;
+        this.statusLogs = statusLogs;
         this.products = products;
         this.cartService = cartService;
         this.currentUser = currentUser;
@@ -114,6 +119,14 @@ public class OrderService {
         order.setOrderCode("TMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20));
         orders.saveAndFlush(order);
         order.setOrderCode("VPP-%s-%04d".formatted(order.getOrderDate().format(CODE_DATE), order.getId()));
+
+        OrderStatusLog placed = new OrderStatusLog();
+        placed.setOrder(order);
+        placed.setFromStatus(null);
+        placed.setToStatus(OrderStatus.PENDING);
+        placed.setNote("Khách đặt hàng thành công");
+        placed.setChangedBy(user);
+        statusLogs.save(placed);
 
         // MailListener chi gui sau khi commit (AFTER_COMMIT + @Async)
         events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(),

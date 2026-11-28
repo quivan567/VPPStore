@@ -45,10 +45,12 @@ export const adminApi = {
   trackingClear: () => data(api.delete('/api/admin/tracking')),
 
   products: (params) => data(api.get('/api/admin/products', { params })),
+  productStats: () => data(api.get('/api/admin/products/stats')),
   product: (id) => data(api.get(`/api/admin/products/${id}`)),
   createProduct: (payload) => data(api.post('/api/admin/products', payload)),
   updateProduct: (id, payload) => data(api.put(`/api/admin/products/${id}`, payload)),
   setProductStatus: (id, status) => data(api.patch(`/api/admin/products/${id}/status`, { status })),
+  adjustProductStock: (id, payload) => data(api.patch(`/api/admin/products/${id}/stock`, payload)),
   deleteProduct: (id) => data(api.delete(`/api/admin/products/${id}`)),
 
   categories: (params) => data(api.get('/api/admin/categories', { params })),
@@ -59,8 +61,10 @@ export const adminApi = {
   deleteCategory: (id) => data(api.delete(`/api/admin/categories/${id}`)),
 
   users: (params) => data(api.get('/api/admin/users', { params })),
+  userStats: () => data(api.get('/api/admin/users/stats')),
   user: (id) => data(api.get(`/api/admin/users/${id}`)),
   updateUser: (id, payload) => data(api.put(`/api/admin/users/${id}`, payload)),
+  setUserStatus: (id, status) => data(api.patch(`/api/admin/users/${id}/status`, { status })),
   deleteUser: (id) => data(api.delete(`/api/admin/users/${id}`)),
 
   orders: (params) => data(api.get('/api/admin/orders', { params })),

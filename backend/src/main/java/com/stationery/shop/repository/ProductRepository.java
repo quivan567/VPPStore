@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +40,47 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             order by p.quantity asc, p.id asc
             """)
     List<Product> findLowStock(@Param("threshold") int threshold, Pageable pageable);
+
+    long countByStatus(boolean status);
+
+    long countByQuantity(int quantity);
+
+    long countByQuantityGreaterThanAndQuantityLessThanEqual(int minExclusive, int maxInclusive);
+
+    long countByCategoryId(Long categoryId);
+
+    @Query("select p from Product p join fetch p.category where p.id = :id")
+    Optional<Product> findByIdWithCategory(@Param("id") Long id);
+
+    /**
+     * Admin: tim SP (gom ca an). stockFilter: null | IN_STOCK | LOW | OUT.
+     * LOW = 1..lowThreshold; IN_STOCK = > lowThreshold; OUT = 0.
+     * qId: tim dung theo id khi admin go ma SP-12 / 12.
+     */
+    @Query("""
+            select p from Product p join p.category c
+            where (:status is null or p.status = :status)
+              and (:categoryId is null or c.id = :categoryId)
+              and (:minPrice is null or p.price >= :minPrice)
+              and (:maxPrice is null or p.price <= :maxPrice)
+              and (
+                :stockFilter is null
+                or (:stockFilter = 'OUT' and p.quantity = 0)
+                or (:stockFilter = 'LOW' and p.quantity > 0 and p.quantity <= :lowThreshold)
+                or (:stockFilter = 'IN_STOCK' and p.quantity > :lowThreshold)
+              )
+              and (:q = '' or lower(p.name) like lower(concat('%', :q, '%'))
+                           or (:qId is not null and p.id = :qId))
+            """)
+    Page<Product> searchAdmin(@Param("q") String q,
+                              @Param("qId") Long qId,
+                              @Param("categoryId") Long categoryId,
+                              @Param("status") Boolean status,
+                              @Param("stockFilter") String stockFilter,
+                              @Param("lowThreshold") int lowThreshold,
+                              @Param("minPrice") BigDecimal minPrice,
+                              @Param("maxPrice") BigDecimal maxPrice,
+                              Pageable pageable);
 
     /**
      * Checkout: tru kho nguyen tu (kiem tra + tru trong 1 cau UPDATE) de chong ban vuot kho khi dat dong thoi.
