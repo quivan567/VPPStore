@@ -64,8 +64,10 @@ export const adminApi = {
   deleteUser: (id) => data(api.delete(`/api/admin/users/${id}`)),
 
   orders: (params) => data(api.get('/api/admin/orders', { params })),
+  orderStats: () => data(api.get('/api/admin/orders/stats')),
   order: (id) => data(api.get(`/api/admin/orders/${id}`)),
-  setOrderStatus: (id, orderStatus) => data(api.patch(`/api/admin/orders/${id}/status`, { orderStatus })),
+  setOrderStatus: (id, orderStatus, extra = {}) =>
+    data(api.patch(`/api/admin/orders/${id}/status`, { orderStatus, ...extra })),
   updateOrderItem: (orderId, itemId, quantity) =>
     data(api.patch(`/api/admin/orders/${orderId}/items/${itemId}`, { quantity })),
 }

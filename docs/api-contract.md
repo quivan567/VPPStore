@@ -127,9 +127,10 @@ Tất cả trả về **Cart** mới nhất.
 ### Đơn hàng
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | `/api/admin/orders?q&status&page&size` | Sắp xếp theo ngày đặt mới nhất. `q`: mã đơn/tên/sđt/email. Order có `customerName/customerEmail`. |
-| GET | `/api/admin/orders/{id}` | Chi tiết: khách, sản phẩm, số lượng, đơn giá, tổng tiền. |
-| PATCH | `/api/admin/orders/{id}/status` | `{orderStatus}`. Chuyển hợp lệ: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→SHIPPING\|CANCELLED`, `SHIPPING→COMPLETED\|CANCELLED`; sai → 400. Hủy: **hoàn tồn kho**. `COMPLETED` → `paymentStatus=PAID`. |
+| GET | `/api/admin/orders/stats` | Tổng / chờ xác nhận / đang xử lý (CONFIRMED+SHIPPING) / hoàn thành + % so với 7 ngày trước. |
+| GET | `/api/admin/orders?q&status&paymentStatus&from&to&sort&page&size` | `q`: mã đơn/tên/sđt/email. `sort`: `newest`\|`oldest`\|`amount_desc`\|`amount_asc`. Order có `customerName/customerEmail`. |
+| GET | `/api/admin/orders/{id}` | Chi tiết: khách, sản phẩm (+`imageUrl`), số lượng, đơn giá, tổng tiền, `statusHistory`. |
+| PATCH | `/api/admin/orders/{id}/status` | `{orderStatus, note?, customerMessage?}`. Chuyển hợp lệ: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→SHIPPING\|CANCELLED`, `SHIPPING→COMPLETED\|CANCELLED`; sai → 400. Hủy: **hoàn tồn kho**. `COMPLETED` → `paymentStatus=PAID`. Ghi `order_status_logs`. |
 | PATCH | `/api/admin/orders/{id}/items/{itemId}` | `{quantity}` ≥ 1. Chỉ khi `PENDING/CONFIRMED`; điều chỉnh tồn kho theo chênh lệch; tính lại `subtotal` và `totalAmount`. |
 
 ## 6. User Tracking – ĐÃ CÓ SẴN trong backend
