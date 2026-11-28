@@ -20,12 +20,23 @@ export default function CartPage() {
       <div className="card">
         <EmptyState
           icon={ShoppingCart}
-          title="Giỏ hàng của bạn đang trống"
-          description="Hãy chọn thêm sản phẩm yêu thích để bắt đầu mua sắm."
+          title={isAuthenticated ? 'Giỏ hàng của bạn đang trống' : 'Đăng nhập để xem giỏ hàng'}
+          description={
+            isAuthenticated
+              ? 'Hãy chọn thêm sản phẩm yêu thích để bắt đầu mua sắm.'
+              : 'Giỏ hàng được lưu theo tài khoản. Đăng nhập hoặc tạo tài khoản để lưu và xem lại sản phẩm.'
+          }
           action={
-            <Link to="/products" className="btn-primary">
-              Tiếp tục mua sắm
-            </Link>
+            isAuthenticated ? (
+              <Link to="/products" className="btn-primary">
+                Tiếp tục mua sắm
+              </Link>
+            ) : (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/login" className="btn-primary">Đăng nhập</Link>
+                <Link to="/register" className="btn-secondary">Tạo tài khoản</Link>
+              </div>
+            )
           }
         />
       </div>

@@ -26,7 +26,8 @@ import java.util.List;
  * <ul>
  *   <li>/api/admin/** : chi ADMIN</li>
  *   <li>/api/users/me, /api/orders/**, /api/auth/me : phai dang nhap</li>
- *   <li>con lai (/api/auth/login|register|logout, san pham, gio hang, chatbot, tracking...): cong khai</li>
+ *   <li>con lai (/api/auth/login|register|logout, san pham, gio hang, chatbot, tracking...): cong khai;
+ *       gio hang tu dong gan voi tai khoan neu da dang nhap</li>
  * </ul>
  * Loi tra ve JSON { "message": "..." }: 401 chua dang nhap, 403 khong du quyen.
  * CSRF tat vi API dung cookie SameSite=Lax + CORS chi cho phep origin cua frontend (app.cors.allowed-origins).
@@ -48,7 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/auth/me").authenticated()
+                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/auth/me", "/api/cart/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->

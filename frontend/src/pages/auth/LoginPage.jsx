@@ -4,14 +4,12 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import AuthShell from './AuthShell'
 import { useAuth } from '../../context/AuthContext'
-import { useCart } from '../../context/CartContext'
 import { errorMessage } from '../../api/client'
 import { Field } from '../../components/ui'
 import { EMAIL_RE } from '../../utils/format'
 
 export default function LoginPage() {
   const { login } = useAuth()
-  const { refresh } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
   const [form, setForm] = useState({ email: location.state?.email ?? '', password: '' })
@@ -34,7 +32,6 @@ export default function LoginPage() {
     setServerError('')
     try {
       const user = await login(email, password)
-      await refresh() // dong bo gio hang theo Session sau khi dang nhap
       toast.success(`Xin chào, ${user.fullName}!`)
       // Dieu huong theo vai tro: Admin -> khu quan tri, Customer -> trang truoc do / trang chu
       if (user.role === 'ADMIN') {
