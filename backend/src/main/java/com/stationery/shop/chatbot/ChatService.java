@@ -36,7 +36,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Chatbot tu van san pham theo RAG (Retrieval-Augmented Generation) voi Spring AI + Google Gemini.
+ * Chatbot tu van san pham theo RAG (Retrieval-Augmented Generation) voi Spring
+ * AI + Google Gemini.
  *
  * <pre>
  *  cau hoi --embedding--> VectorStore.similaritySearch (Retrieval)
@@ -73,7 +74,10 @@ public class ChatService {
     private final boolean enabled;
     private final int timeoutSeconds;
 
-    /** Loi goi Gemini gan nhat (null khi lan goi gan nhat thanh cong) - hien o /api/chat/status. */
+    /**
+     * Loi goi Gemini gan nhat (null khi lan goi gan nhat thanh cong) - hien o
+     * /api/chat/status.
+     */
     private volatile String lastChatError;
 
     /** conversationId -> lich su (LRU, gioi han so cuoc hoi thoai). */
@@ -86,13 +90,13 @@ public class ChatService {
             });
 
     public ChatService(ChatClient.Builder chatClientBuilder,
-                       VectorStore vectorStore,
-                       ProductIndexer indexer,
-                       ProductRepository productRepository,
-                       @Value("${app.chatbot.top-k:5}") int topK,
-                       @Value("${app.chatbot.max-history:6}") int maxHistory,
-                       @Value("${app.chatbot.enabled:true}") boolean enabled,
-                       @Value("${app.chatbot.timeout-seconds:25}") int timeoutSeconds) {
+            VectorStore vectorStore,
+            ProductIndexer indexer,
+            ProductRepository productRepository,
+            @Value("${app.chatbot.top-k:5}") int topK,
+            @Value("${app.chatbot.max-history:6}") int maxHistory,
+            @Value("${app.chatbot.enabled:true}") boolean enabled,
+            @Value("${app.chatbot.timeout-seconds:25}") int timeoutSeconds) {
         this.chatClient = chatClientBuilder.build();
         this.vectorStore = vectorStore;
         this.indexer = indexer;
@@ -114,7 +118,8 @@ public class ChatService {
 
     public ChatReply chat(ChatRequest request) {
         String conversationId = request.conversationId() == null || request.conversationId().isBlank()
-                ? UUID.randomUUID().toString() : request.conversationId();
+                ? UUID.randomUUID().toString()
+                : request.conversationId();
         String message = request.message().trim();
 
         ChatReply reply = null;
@@ -122,12 +127,13 @@ public class ChatService {
             try {
                 reply = CompletableFuture.supplyAsync(() -> answerWithRag(conversationId, message))
                         .get(timeoutSeconds, TimeUnit.SECONDS);
-                lastChatError = null;
+                lastChatError = null; // status
             } catch (TimeoutException e) {
                 lastChatError = "Gemini khong tra loi trong " + timeoutSeconds + " giay";
                 log.warn("{} - chuyen sang che do fallback", lastChatError);
             } catch (Exception e) {
-                // Loi that (sai model 404, het quota 429, qua tai 503...) nam o nguyen nhan goc, khong phai lop boc ngoai
+                // Loi that (sai model 404, het quota 429, qua tai 503...) nam o nguyen nhan
+                // goc, khong phai lop boc ngoai
                 lastChatError = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
                 log.warn("Gemini loi, chuyen sang che do fallback: {}", lastChatError);
             }
@@ -145,12 +151,13 @@ public class ChatService {
         List<Document> docs = vectorStore.similaritySearch(
                 SearchRequest.builder().query(message).topK(topK).build());
 
-        // Phong thu: Vector Store cu co the con san pham da an -> chi dua san pham dang ban vao prompt
+        // Phong thu: Vector Store cu co the con san pham da an -> chi dua san pham dang
+        // ban vao prompt
         Set<Long> activeIds = productRepository.findAllActive().stream()
                 .map(Product::getId).collect(Collectors.toSet());
 
-        Set<Long> candidateIds = new LinkedHashSet<>();
-        StringBuilder context = new StringBuilder();
+        Set<Long> candidateIds = new LinkedHashSet<>(); // gợi ý
+        StringBuilder context = new StringBuilder(); // san pham lien quan hien thi trong prompt
         for (Document d : docs) {
             Object pid = d.getMetadata().get("productId");
             if (pid instanceof Number n && activeIds.contains(n.longValue())) {
@@ -166,7 +173,8 @@ public class ChatService {
                 LỊCH SỬ HỘI THOẠI GẦN ĐÂY:
                 %s
                 CÂU HỎI CỦA KHÁCH: %s
-                """.formatted(context.isEmpty() ? "(không có sản phẩm nào khớp)\n" : context, history(conversationId), message);
+                """.formatted(context.isEmpty() ? "(không có sản phẩm nào khớp)\n" : context, history(conversationId),
+                message);
 
         // 3. GENERATION: Gemini sinh cau tra loi
         String raw = chatClient.prompt().system(SYSTEM_PROMPT).user(userPrompt).call().content();
@@ -187,7 +195,8 @@ public class ChatService {
                 if (!part.isBlank()) {
                     try {
                         long id = Long.parseLong(part.trim());
-                        // chi nhan ma nam trong tap san pham da truy xuat -> chan model "bia" ma san pham
+                        // chi nhan ma nam trong tap san pham da truy xuat -> chan model "bia" ma san
+                        // pham
                         if (allowed.contains(id) && !ids.contains(id)) {
                             ids.add(id);
                         }
