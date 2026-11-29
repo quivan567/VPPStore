@@ -23,8 +23,11 @@ import RegisterPage from './pages/auth/RegisterPage'
 
 import DashboardPage from './pages/admin/DashboardPage'
 import AdminProductsPage from './pages/admin/ProductsPage'
+import AdminProductDetailPage from './pages/admin/ProductDetailPage'
+import AdminProductFormPage from './pages/admin/ProductFormPage'
 import AdminCategoriesPage from './pages/admin/CategoriesPage'
 import AdminUsersPage from './pages/admin/UsersPage'
+import AdminUserDetailPage from './pages/admin/UserDetailPage'
 import AdminOrdersPage from './pages/admin/OrdersPage'
 import AdminOrderDetailPage from './pages/admin/OrderDetailPage'
 import AdminTrackingPage from './pages/admin/TrackingPage'
@@ -77,10 +80,14 @@ export default function App() {
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/new" element={<AdminProductFormPage />} />
+            <Route path="products/:id" element={<AdminProductDetailPage />} />
+            <Route path="products/:id/edit" element={<AdminProductFormPage />} />
             <Route path="categories" element={<AdminCategoriesPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:id" element={<AdminOrderDetailPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:id" element={<AdminUserDetailPage />} />
             <Route path="tracking" element={<AdminTrackingPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
