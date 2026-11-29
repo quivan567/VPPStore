@@ -27,6 +27,9 @@ export default function CheckoutPage() {
   const [done, setDone] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('COD')
   const [vnpayEnabled, setVnpayEnabled] = useState(false)
+  const [couponInput, setCouponInput] = useState('')
+  const [coupon, setCoupon] = useState(null)
+  const [applyingCoupon, setApplyingCoupon] = useState(false)
 
   useEffect(() => {
     paymentApi
@@ -64,6 +67,7 @@ export default function CheckoutPage() {
         shippingAddress: form.shippingAddress.trim(),
         note: form.note.trim(),
         paymentMethod,
+        couponCode: coupon?.code || null,
       })
       trackEvent('purchase', { orderId: order.id, total: order.totalAmount, paymentMethod })
       setDone(true)
@@ -90,6 +94,23 @@ export default function CheckoutPage() {
       setSubmitting(false)
     }
   }
+
+  const applyCoupon = async () => {
+    setApplyingCoupon(true)
+    setErrors((er) => ({ ...er, couponCode: undefined }))
+    try {
+      const quote = await orderApi.previewCoupon(couponInput.trim())
+      setCoupon(quote)
+      toast.success(`Đã áp dụng mã ${quote.code}`)
+    } catch (err) {
+      setCoupon(null)
+      setErrors((er) => ({ ...er, couponCode: errorMessage(err) }))
+    } finally {
+      setApplyingCoupon(false)
+    }
+  }
+
+  const payable = coupon?.payable ?? cart.totalAmount
 
   return (
     <div>
@@ -164,9 +185,37 @@ export default function CheckoutPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-              <span className="font-semibold text-slate-800">Tổng thanh toán</span>
-              <span className="text-xl font-extrabold text-red-600">{formatMoney(cart.totalAmount)}</span>
+            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+              <div className="flex gap-2">
+                <input
+                  className={`input ${errors.couponCode ? 'input-error' : ''}`}
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase())
+                    setCoupon(null)
+                  }}
+                  placeholder="Mã giảm giá"
+                  maxLength={30}
+                />
+                <button type="button" className="btn-secondary shrink-0" onClick={applyCoupon} disabled={applyingCoupon || !couponInput.trim()}>
+                  {applyingCoupon ? <Loader2 className="animate-spin" size={16} /> : 'Áp dụng'}
+                </button>
+              </div>
+              {errors.couponCode && <p className="text-xs text-red-600">{errors.couponCode}</p>}
+              <div className="flex items-center justify-between text-sm text-slate-600">
+                <span>Tạm tính</span>
+                <span>{formatMoney(cart.totalAmount)}</span>
+              </div>
+              {coupon && (
+                <div className="flex items-center justify-between text-sm text-emerald-700">
+                  <span>Giảm ({coupon.code})</span>
+                  <span>-{formatMoney(coupon.discount)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-800">Tổng thanh toán</span>
+                <span className="text-xl font-extrabold text-red-600">{formatMoney(payable)}</span>
+              </div>
             </div>
             <button type="submit" disabled={submitting} className="btn-primary mt-5 w-full py-3">
               {submitting && <Loader2 className="animate-spin" size={17} />}

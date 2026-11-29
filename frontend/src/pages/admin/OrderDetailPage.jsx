@@ -165,7 +165,7 @@ export default function AdminOrderDetailPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
                 <p className="text-xs text-slate-500">Mã đơn</p>
-                <p className="font-semibold text-[#172B4D]">{order.orderCode}</p>
+                <p className="font-semibold text-ink">{order.orderCode}</p>
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
                 <p className="text-xs text-slate-500">Ngày tạo</p>
@@ -199,7 +199,7 @@ export default function AdminOrderDetailPage() {
           <section className="card p-5">
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Thông tin khách hàng</h2>
             <div className="flex flex-wrap items-start gap-4">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#172B4D] text-lg font-bold text-white">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-bold text-white">
                 {avatarLetter(customerName)}
               </span>
               <div className="min-w-0 flex-1 grid gap-1 sm:grid-cols-2">
@@ -207,13 +207,13 @@ export default function AdminOrderDetailPage() {
                   {customerName}
                 </InfoRow>
                 <InfoRow icon={Phone} label="Số điện thoại">
-                  <a href={`tel:${order.phone}`} className="hover:text-[#2563EB] hover:underline">
+                  <a href={`tel:${order.phone}`} className="hover:text-ink hover:underline">
                     {order.phone}
                   </a>
                 </InfoRow>
                 <InfoRow icon={Mail} label="Email">
                   {order.customerEmail ? (
-                    <a href={`mailto:${order.customerEmail}`} className="hover:text-[#2563EB] hover:underline">
+                    <a href={`mailto:${order.customerEmail}`} className="hover:text-ink hover:underline">
                       {order.customerEmail}
                     </a>
                   ) : (
@@ -360,7 +360,7 @@ export default function AdminOrderDetailPage() {
                       </p>
                       {h.note && <p className="mt-0.5 text-xs text-slate-500">Nội bộ: {h.note}</p>}
                       {h.customerMessage && (
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-[#2563EB]">
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-soft">
                           <Bell size={12} /> {h.customerMessage}
                         </p>
                       )}
@@ -379,12 +379,12 @@ export default function AdminOrderDetailPage() {
         {/* Cot phai: timeline + cap nhat */}
         <div className="space-y-4">
           <section className="card p-5">
-            <h2 className="mb-4 text-base font-semibold text-[#172B4D]">Theo dõi đơn hàng</h2>
+            <h2 className="mb-4 text-base font-semibold text-ink">Theo dõi đơn hàng</h2>
             <OrderTimeline status={order.orderStatus} orderDate={order.orderDate} history={history} />
           </section>
 
           <section className="card p-5">
-            <h2 className="mb-1 text-base font-semibold text-[#172B4D]">Cập nhật trạng thái</h2>
+            <h2 className="mb-1 text-base font-semibold text-ink">Cập nhật trạng thái</h2>
             <p className="mb-4 text-xs text-slate-500">Chỉ hiển thị các bước chuyển hợp lệ tiếp theo</p>
 
             {transitions.length === 0 ? (

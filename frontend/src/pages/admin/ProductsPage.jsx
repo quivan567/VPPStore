@@ -32,7 +32,7 @@ import { LOW_STOCK_THRESHOLD, productSku, stockLevel, STOCK_LABEL } from '../../
 
 function StatCard({ icon: Icon, label, value, tone }) {
   const tones = {
-    navy: 'bg-[#172B4D]/10 text-[#172B4D]',
+    navy: 'bg-ink/10 text-ink',
     green: 'bg-emerald-100 text-emerald-700',
     amber: 'bg-amber-100 text-amber-700',
     red: 'bg-red-100 text-red-600',
@@ -44,7 +44,7 @@ function StatCard({ icon: Icon, label, value, tone }) {
       </span>
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#172B4D]">{value ?? '—'}</p>
+        <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{value ?? '—'}</p>
       </div>
     </div>
   )
@@ -355,7 +355,7 @@ export default function ProductsPage() {
                     <td className="td">
                       <div className="flex items-center gap-3">
                         <ProductImage product={p} className="h-12 w-12 shrink-0 rounded-xl" emojiSize="text-xl" />
-                        <Link to={`/admin/products/${p.id}`} className="line-clamp-2 max-w-[240px] font-medium text-slate-800 hover:text-[#2563EB] hover:underline">
+                        <Link to={`/admin/products/${p.id}`} className="line-clamp-2 max-w-[240px] font-medium text-slate-800 hover:text-ink hover:underline">
                           {p.name}
                         </Link>
                       </div>
@@ -413,7 +413,7 @@ export default function ProductsPage() {
               <div className="flex gap-3">
                 <ProductImage product={p} className="h-16 w-16 shrink-0 rounded-xl" emojiSize="text-2xl" />
                 <div className="min-w-0 flex-1">
-                  <Link to={`/admin/products/${p.id}`} className="line-clamp-2 font-semibold text-slate-800 hover:text-[#2563EB]">
+                  <Link to={`/admin/products/${p.id}`} className="line-clamp-2 font-semibold text-slate-800 hover:text-ink">
                     {p.name}
                   </Link>
                   <p className="mt-0.5 text-xs text-slate-500">

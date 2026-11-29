@@ -19,7 +19,7 @@ public record OrderDto(Long id, String orderCode, Long userId, String recipientN
                        String shippingAddress, String note, LocalDateTime orderDate, BigDecimal totalAmount,
                        String paymentMethod, PaymentStatus paymentStatus, OrderStatus orderStatus,
                        int totalQuantity, List<Item> items, String customerName, String customerEmail,
-                       List<StatusLog> statusHistory) {
+                       List<StatusLog> statusHistory, String couponCode, BigDecimal discountAmount) {
 
     public record Item(Long id, Long productId, String productName, String imageUrl, BigDecimal unitPrice,
                        int quantity, BigDecimal subtotal) {
@@ -59,7 +59,7 @@ public record OrderDto(Long id, String orderCode, Long userId, String recipientN
                 o.getPaymentStatus(), o.getOrderStatus(), 0, List.of(),
                 withCustomer ? o.getUser().getFullName() : null,
                 withCustomer ? o.getUser().getEmail() : null,
-                List.of());
+                List.of(), o.getCouponCode(), o.getDiscountAmount());
     }
 
     public static OrderDto from(Order o, boolean withCustomer, List<OrderStatusLog> history) {
@@ -70,6 +70,6 @@ public record OrderDto(Long id, String orderCode, Long userId, String recipientN
                 o.getPaymentStatus(), o.getOrderStatus(), items.stream().mapToInt(Item::quantity).sum(), items,
                 withCustomer ? o.getUser().getFullName() : null,
                 withCustomer ? o.getUser().getEmail() : null,
-                logs);
+                logs, o.getCouponCode(), o.getDiscountAmount());
     }
 }

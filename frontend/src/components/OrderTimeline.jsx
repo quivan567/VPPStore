@@ -62,8 +62,8 @@ export default function OrderTimeline({ status, orderDate, history = [] }) {
           titleCls = 'text-slate-800'
           line = 'bg-emerald-400'
         } else if (active) {
-          ring = 'border-[#2563EB] bg-[#2563EB] text-white shadow-[0_0_0_4px_rgba(37,99,235,0.15)]'
-          titleCls = 'text-[#172B4D]'
+          ring = 'border-ink bg-ink text-white shadow-[0_0_0_4px_rgba(27,42,74,0.15)]'
+          titleCls = 'text-ink'
           line = 'bg-slate-200'
         }
 
@@ -87,14 +87,14 @@ export default function OrderTimeline({ status, orderDate, history = [] }) {
                   {log.note && <p>Ghi chú nội bộ: {log.note}</p>}
                   {log.customerMessage && (
                     <p className="flex items-start gap-1.5">
-                      <span className="mt-0.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#2563EB]" />
+                      <span className="mt-0.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-ink" />
                       Thông báo khách: {log.customerMessage}
                     </p>
                   )}
                 </div>
               )}
               {active && (
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#2563EB] ring-1 ring-blue-100">
+                <span className="mt-2 inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft ring-1 ring-blue-100">
                   Đang ở bước này
                 </span>
               )}

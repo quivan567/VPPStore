@@ -48,6 +48,12 @@ export default function OrderSuccessPage() {
               </li>
             ))}
           </ul>
+          {Number(order.discountAmount) > 0 && (
+            <div className="flex items-center justify-between px-4 pt-3 text-sm text-emerald-700">
+              <span>Giảm giá {order.couponCode ? `(${order.couponCode})` : ''}</span>
+              <span>-{formatMoney(order.discountAmount)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between p-4">
             <span className="font-semibold">Tổng tiền</span>
             <span className="text-lg font-extrabold text-red-600">{formatMoney(order.totalAmount)}</span>

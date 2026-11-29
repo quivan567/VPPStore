@@ -46,6 +46,12 @@ public class Order {
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 0)
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
+    @Column(name = "discount_amount", nullable = false, precision = 12, scale = 0)
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "coupon_code", length = 30)
+    private String couponCode;
+
     /** COD | VNPAY (xem PaymentMethod). */
     @Column(name = "payment_method", nullable = false, length = 20)
     private String paymentMethod = "COD";

@@ -197,11 +197,11 @@ export default function AdminProductDetailPage() {
 
           <section className="card p-5">
             <div className="mb-4 flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172B4D]/10 text-[#172B4D]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink/10 text-ink">
                 <Warehouse size={18} />
               </span>
               <div>
-                <h2 className="text-base font-semibold text-[#172B4D]">Thông tin tồn kho</h2>
+                <h2 className="text-base font-semibold text-ink">Thông tin tồn kho</h2>
                 <p className="text-xs text-slate-500">Ngưỡng cảnh báo: ≤ {LOW_STOCK_THRESHOLD} sản phẩm</p>
               </div>
             </div>

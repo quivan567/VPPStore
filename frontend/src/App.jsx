@@ -20,6 +20,8 @@ import OrderDetailPage from './pages/customer/account/OrderDetailPage'
 
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 
 import DashboardPage from './pages/admin/DashboardPage'
 import AdminProductsPage from './pages/admin/ProductsPage'
@@ -31,6 +33,7 @@ import AdminUserDetailPage from './pages/admin/UserDetailPage'
 import AdminOrdersPage from './pages/admin/OrdersPage'
 import AdminOrderDetailPage from './pages/admin/OrderDetailPage'
 import AdminTrackingPage from './pages/admin/TrackingPage'
+import AdminCouponsPage from './pages/admin/CouponsPage'
 
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -70,9 +73,11 @@ export default function App() {
         </Route>
 
         {/* ---------- Dang nhap / Dang ky (chi cho khach chua dang nhap) ---------- */}
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route element={<GuestRoute />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
         </Route>
 
         {/* ---------- Khu vuc quan tri: CHI ADMIN ---------- */}
@@ -89,6 +94,7 @@ export default function App() {
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="users/:id" element={<AdminUserDetailPage />} />
             <Route path="tracking" element={<AdminTrackingPage />} />
+            <Route path="coupons" element={<AdminCouponsPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
         </Route>

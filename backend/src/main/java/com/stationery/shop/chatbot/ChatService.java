@@ -4,6 +4,7 @@ import com.stationery.shop.chatbot.ChatDtos.ChatReply;
 import com.stationery.shop.chatbot.ChatDtos.ChatRequest;
 import com.stationery.shop.chatbot.ChatDtos.ChatStatus;
 import com.stationery.shop.chatbot.ChatDtos.ProductCard;
+import com.stationery.shop.auth.CurrentUser;
 import com.stationery.shop.entity.Product;
 import com.stationery.shop.repository.ProductRepository;
 import org.slf4j.Logger;
@@ -17,17 +18,7 @@ import org.springframework.core.NestedExceptionUtils;
 import org.springframework.stereotype.Service;
 
 import java.text.NumberFormat;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -51,7 +42,6 @@ public class ChatService {
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
     private static final Pattern IDS_LINE = Pattern.compile("(?im)^\\s*IDS\\s*:\\s*([0-9,\\s]*)\\s*$");
     private static final int MAX_CARDS = 4;
-    private static final int MAX_CONVERSATIONS = 200;
 
     private static final String SYSTEM_PROMPT = """
             Bạn là trợ lý tư vấn bán hàng của một cửa hàng văn phòng phẩm trực tuyến.
@@ -73,6 +63,8 @@ public class ChatService {
     private final int maxHistory;
     private final boolean enabled;
     private final int timeoutSeconds;
+    private final ChatHistoryService historyStore;
+    private final CurrentUser currentUser;
 
     /**
      * Loi goi Gemini gan nhat (null khi lan goi gan nhat thanh cong) - hien o
@@ -80,19 +72,12 @@ public class ChatService {
      */
     private volatile String lastChatError;
 
-    /** conversationId -> lich su (LRU, gioi han so cuoc hoi thoai). */
-    private final Map<String, Deque<String>> conversations = Collections.synchronizedMap(
-            new LinkedHashMap<>(16, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, Deque<String>> eldest) {
-                    return size() > MAX_CONVERSATIONS;
-                }
-            });
-
     public ChatService(ChatClient.Builder chatClientBuilder,
             VectorStore vectorStore,
             ProductIndexer indexer,
             ProductRepository productRepository,
+            ChatHistoryService historyStore,
+            CurrentUser currentUser,
             @Value("${app.chatbot.top-k:5}") int topK,
             @Value("${app.chatbot.max-history:6}") int maxHistory,
             @Value("${app.chatbot.enabled:true}") boolean enabled,
@@ -101,6 +86,8 @@ public class ChatService {
         this.vectorStore = vectorStore;
         this.indexer = indexer;
         this.productRepository = productRepository;
+        this.historyStore = historyStore;
+        this.currentUser = currentUser;
         this.topK = topK;
         this.maxHistory = maxHistory;
         this.enabled = enabled;
@@ -113,7 +100,7 @@ public class ChatService {
     }
 
     public void reset(String conversationId) {
-        conversations.remove(conversationId);
+        historyStore.reset(conversationId);
     }
 
     public ChatReply chat(ChatRequest request) {
@@ -141,7 +128,7 @@ public class ChatService {
         if (reply == null) {
             reply = answerWithKeywords(conversationId, message);
         }
-        remember(conversationId, message, reply.reply());
+        historyStore.remember(conversationId, currentUser.id().orElse(null), message, reply.reply());
         return reply;
     }
 
@@ -248,23 +235,6 @@ public class ChatService {
 
     // ------------------------------------------------------------- History
     private String history(String conversationId) {
-        Deque<String> h = conversations.get(conversationId);
-        if (h == null) {
-            return "(chưa có)";
-        }
-        synchronized (h) {
-            return h.isEmpty() ? "(chưa có)" : String.join("\n", h);
-        }
-    }
-
-    private void remember(String conversationId, String userMessage, String reply) {
-        Deque<String> h = conversations.computeIfAbsent(conversationId, k -> new ArrayDeque<>());
-        synchronized (h) {
-            h.addLast("Khách: " + userMessage);
-            h.addLast("Trợ lý: " + reply.replaceAll("\\s+", " "));
-            while (h.size() > maxHistory) {
-                h.removeFirst();
-            }
-        }
+        return historyStore.history(conversationId, maxHistory);
     }
 }

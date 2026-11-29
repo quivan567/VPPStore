@@ -51,9 +51,9 @@ function StatusBadge({ active }) {
 
 function StatCard({ icon: Icon, label, value, tone }) {
   const tones = {
-    navy: 'bg-[#172B4D]/10 text-[#172B4D]',
+    navy: 'bg-ink/10 text-ink',
     green: 'bg-emerald-100 text-emerald-700',
-    blue: 'bg-blue-100 text-[#2563EB]',
+    blue: 'bg-blue-100 text-ink-soft',
     amber: 'bg-amber-100 text-amber-700',
   }
   return (
@@ -63,7 +63,7 @@ function StatCard({ icon: Icon, label, value, tone }) {
       </span>
       <div className="min-w-0">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="mt-0.5 text-xl font-bold tabular-nums text-[#172B4D] sm:text-2xl">{value}</p>
+        <p className="mt-0.5 text-xl font-bold tabular-nums text-ink sm:text-2xl">{value}</p>
       </div>
     </div>
   )
@@ -184,12 +184,12 @@ export default function AdminUserDetailPage() {
       <section className="card mb-5 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#172B4D] text-2xl font-bold text-white">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-ink text-2xl font-bold text-white">
               {avatarLetter(user.fullName)}
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold text-[#172B4D] sm:text-2xl">{user.fullName}</h1>
+                <h1 className="text-xl font-bold text-ink sm:text-2xl">{user.fullName}</h1>
                 <StatusBadge active={user.status} />
               </div>
               <p className="mt-1 font-mono text-sm text-slate-500">Mã KH #{user.id}</p>
@@ -240,7 +240,7 @@ export default function AdminUserDetailPage() {
       <div className="mb-5 grid gap-4 lg:grid-cols-2">
         <section className="card p-5">
           <div className="mb-4 flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172B4D]/10 text-[#172B4D]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink/10 text-ink">
               <User size={18} />
             </span>
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Thông tin cá nhân</h2>
@@ -265,7 +265,7 @@ export default function AdminUserDetailPage() {
 
         <section className="card p-5">
           <div className="mb-4 flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172B4D]/10 text-[#172B4D]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink/10 text-ink">
               <MapPin size={18} />
             </span>
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Địa chỉ giao hàng</h2>
@@ -279,7 +279,7 @@ export default function AdminUserDetailPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-slate-800">{a.recipientName}</p>
                     {a.fromProfile && (
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#2563EB] ring-1 ring-inset ring-blue-100">
+                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-ink-soft ring-1 ring-inset ring-blue-100">
                         Địa chỉ hồ sơ
                       </span>
                     )}
@@ -328,7 +328,7 @@ export default function AdminUserDetailPage() {
 
       <section className="card overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-4">
-          <ClipboardList size={18} className="text-[#172B4D]" />
+          <ClipboardList size={18} className="text-ink" />
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Lịch sử đơn hàng</h2>
         </div>
         {orders.length === 0 ? (
@@ -351,7 +351,7 @@ export default function AdminUserDetailPage() {
                 {orders.map((o) => (
                   <tr key={o.id} className="hover:bg-slate-50/80">
                     <td className="td">
-                      <Link to={`/admin/orders/${o.id}`} className="font-semibold text-[#2563EB] hover:underline">
+                      <Link to={`/admin/orders/${o.id}`} className="font-semibold text-ink-soft hover:underline">
                         {o.orderCode}
                       </Link>
                     </td>

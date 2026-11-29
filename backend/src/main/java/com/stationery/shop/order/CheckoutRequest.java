@@ -26,7 +26,10 @@ public record CheckoutRequest(
         String note,
 
         @Pattern(regexp = "^(COD|VNPAY)$", message = "Phương thức thanh toán không hợp lệ")
-        String paymentMethod) {
+        String paymentMethod,
+
+        @Size(max = 30, message = "Mã giảm giá tối đa 30 ký tự")
+        String couponCode) {
 
     public PaymentMethod resolvedPaymentMethod() {
         return paymentMethod == null ? PaymentMethod.COD : PaymentMethod.valueOf(paymentMethod);

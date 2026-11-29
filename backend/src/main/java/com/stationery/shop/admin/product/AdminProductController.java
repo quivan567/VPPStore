@@ -6,8 +6,11 @@ import com.stationery.shop.admin.product.AdminProductDtos.StatusRequest;
 import com.stationery.shop.admin.product.AdminProductDtos.StockAdjustRequest;
 import com.stationery.shop.catalog.CatalogDtos.PageResponse;
 import com.stationery.shop.catalog.CatalogDtos.ProductDto;
+import com.stationery.shop.catalog.ProductImageStorage;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,9 +30,16 @@ import java.math.BigDecimal;
 public class AdminProductController {
 
     private final AdminProductService productService;
+    private final ProductImageStorage images;
 
-    public AdminProductController(AdminProductService productService) {
+    public AdminProductController(AdminProductService productService, ProductImageStorage images) {
         this.productService = productService;
+        this.images = images;
+    }
+
+    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public java.util.Map<String, String> upload(@RequestParam("file") MultipartFile file) {
+        return java.util.Map.of("url", images.save(file));
     }
 
     @GetMapping("/stats")

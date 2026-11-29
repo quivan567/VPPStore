@@ -1,7 +1,9 @@
 package com.stationery.shop.auth;
 
+import com.stationery.shop.auth.AuthDtos.ForgotPasswordRequest;
 import com.stationery.shop.auth.AuthDtos.LoginRequest;
 import com.stationery.shop.auth.AuthDtos.RegisterRequest;
+import com.stationery.shop.auth.AuthDtos.ResetPasswordRequest;
 import com.stationery.shop.auth.AuthDtos.UpdateProfileRequest;
 import com.stationery.shop.auth.AuthDtos.UserResponse;
 import com.stationery.shop.dto.UserDto;
@@ -59,6 +61,18 @@ public class AuthController {
         securityContextRepository.saveContext(context, request, response); // tao session + cookie JSESSIONID
         principal.eraseCredentials();
         return new UserResponse(UserDto.from(user));
+    }
+
+    @PostMapping("/auth/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+        authService.forgotPassword(req);
+    }
+
+    @PostMapping("/auth/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        authService.resetPassword(req);
     }
 
     @PostMapping("/auth/logout")
