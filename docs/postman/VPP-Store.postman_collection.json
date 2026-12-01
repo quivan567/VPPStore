@@ -1,0 +1,102 @@
+{
+  "info": {
+    "name": "VPP Store",
+    "description": "API demo. Dang nhap de luu cookie JSESSIONID. Tai khoan: admin@vpp.vn / Admin@123 va an@gmail.com / Customer@123.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Dang nhap khach",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"an@gmail.com\",\n  \"password\": \"Customer@123\"\n}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Dang nhap sai mat khau",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"an@gmail.com\",\n  \"password\": \"sai\"\n}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Dang ky thieu field",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"khong-dung\"\n}" },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        }
+      ]
+    },
+    {
+      "name": "San pham",
+      "item": [
+        {
+          "name": "Danh sach san pham",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/products?page=0&size=8" }
+        },
+        {
+          "name": "San pham khong ton tai",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/products/999999" }
+        }
+      ]
+    },
+    {
+      "name": "Don hang",
+      "item": [
+        {
+          "name": "Dat hang khi chua dang nhap",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/orders/checkout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Xoa san pham khi chua dang nhap",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/admin/products/1" }
+        },
+        {
+          "name": "Danh sach ma giam gia (can admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/coupons" }
+        }
+      ]
+    },
+    {
+      "name": "Chat va tracking",
+      "item": [
+        {
+          "name": "Trang thai chatbot",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/chat/status" }
+        },
+        {
+          "name": "Cau hoi rong",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"\"\n}" },
+            "url": "{{baseUrl}}/api/chat"
+          }
+        }
+      ]
+    }
+  ]
+}
