@@ -61,8 +61,8 @@ function PctBadge({ value }) {
 
 function StatCard({ icon: Icon, label, value, pct, tone, hint }) {
   const tones = {
-    navy: 'bg-[#172B4D]/10 text-[#172B4D]',
-    blue: 'bg-blue-100 text-[#2563EB]',
+    navy: 'bg-ink/10 text-ink',
+    blue: 'bg-blue-100 text-ink-soft',
     green: 'bg-emerald-100 text-emerald-700',
     red: 'bg-red-100 text-red-600',
   }
@@ -73,7 +73,7 @@ function StatCard({ icon: Icon, label, value, pct, tone, hint }) {
       </span>
       <div className="min-w-0">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#172B4D]">{value ?? '—'}</p>
+        <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{value ?? '—'}</p>
         {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
         <PctBadge value={pct} />
       </div>
@@ -380,7 +380,7 @@ export default function UsersPage() {
 
       {selected.size > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/80 px-4 py-3">
-          <p className="text-sm font-medium text-[#172B4D]">Đã chọn {selected.size} khách hàng</p>
+          <p className="text-sm font-medium text-ink">Đã chọn {selected.size} khách hàng</p>
           <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
             Bỏ chọn
           </button>
@@ -446,10 +446,10 @@ export default function UsersPage() {
                       <td className="td font-mono text-slate-500">#{u.id}</td>
                       <td className="td">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#172B4D]/10 text-sm font-bold text-[#172B4D]">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/10 text-sm font-bold text-ink">
                             {avatarLetter(u.fullName)}
                           </span>
-                          <Link to={`/admin/users/${u.id}`} className="font-medium text-slate-800 hover:text-[#2563EB] hover:underline">
+                          <Link to={`/admin/users/${u.id}`} className="font-medium text-slate-800 hover:text-ink hover:underline">
                             {u.fullName}
                           </Link>
                         </div>
@@ -505,12 +505,12 @@ export default function UsersPage() {
                       className="mt-1 h-4 w-4 rounded border-slate-300"
                       aria-label={`Chọn ${u.fullName}`}
                     />
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#172B4D]/10 text-sm font-bold text-[#172B4D]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink/10 text-sm font-bold text-ink">
                       {avatarLetter(u.fullName)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link to={`/admin/users/${u.id}`} className="font-semibold text-slate-800 hover:text-[#2563EB]">
+                        <Link to={`/admin/users/${u.id}`} className="font-semibold text-slate-800 hover:text-ink">
                           {u.fullName}
                         </Link>
                         <StatusBadge active={u.status} />

@@ -1,5 +1,7 @@
 package com.stationery.shop.order;
 
+import com.stationery.shop.cart.CartService;
+import com.stationery.shop.coupon.CouponService;
 import com.stationery.shop.dto.OrderDto;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -20,9 +22,27 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final CartService cartService;
+    private final CouponService coupons;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, CartService cartService, CouponService coupons) {
         this.orderService = orderService;
+        this.cartService = cartService;
+        this.coupons = coupons;
+    }
+
+    public record CouponPreviewRequest(String code) {
+    }
+
+    public record CouponPreviewResponse(String code, java.math.BigDecimal discount, java.math.BigDecimal payable,
+                                        java.math.BigDecimal subtotal) {
+    }
+
+    @PostMapping("/coupon-preview")
+    public CouponPreviewResponse preview(@RequestBody CouponPreviewRequest body, HttpSession session) {
+        var cart = cartService.getCart(session);
+        var quote = coupons.preview(body == null ? null : body.code(), cart.totalAmount());
+        return new CouponPreviewResponse(quote.code(), quote.discount(), quote.payable(), cart.totalAmount());
     }
 
     @PostMapping("/checkout")

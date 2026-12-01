@@ -182,7 +182,7 @@ export default function ChatWidget() {
     <>
       {open && (
         <section
-          className="chat-pop fixed inset-x-3 bottom-3 top-20 z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[600px] sm:max-h-[calc(100vh-7rem)] sm:w-[390px]"
+          className="chat-pop fixed inset-x-3 bottom-3 top-36 z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-auto sm:bottom-24 sm:right-6 sm:top-auto sm:h-[600px] sm:max-h-[calc(100vh-7rem)] sm:w-[390px]"
           aria-label="Trợ lý tư vấn AI"
         >
           <header className="flex items-center gap-3 bg-ink px-4 py-3 text-white">
@@ -287,7 +287,7 @@ export default function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-ink px-4 py-3.5 text-white shadow-[0_16px_40px_-12px_rgba(27,42,74,0.65)] transition hover:scale-[1.03] hover:bg-ink-soft sm:bottom-6 sm:right-6"
+        className={`${open ? 'hidden sm:flex' : 'flex'} fixed bottom-5 right-4 z-40 items-center gap-2 rounded-full bg-ink px-4 py-3 text-white shadow-[0_16px_40px_-12px_rgba(27,42,74,0.65)] transition hover:bg-ink-soft sm:bottom-6 sm:right-6 sm:py-3.5`}
         aria-label={open ? 'Đóng trợ lý AI' : 'Mở chat AI'}
       >
         {open ? (

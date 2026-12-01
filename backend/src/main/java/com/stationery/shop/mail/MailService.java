@@ -46,6 +46,16 @@ public class MailService {
         return !username.isBlank();
     }
 
+    /** Gui link dat lai mat khau. false neu chua cau hinh mail hoac SMTP loi. */
+    public boolean sendResetLink(String to, String link) {
+        String body = """
+                <p>Bạn vừa yêu cầu đặt lại mật khẩu tại <b>%s</b>.</p>
+                <p><a href="%s" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Đặt lại mật khẩu</a></p>
+                <p>Liên kết hết hạn sau 30 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+                """.formatted(esc(shopName), esc(link));
+        return deliver(to, "Đặt lại mật khẩu " + shopName, body);
+    }
+
     /** Email chao mung sau khi dang ky. */
     public void sendWelcome(String to, String fullName) {
         String name = esc(fullName);
@@ -77,12 +87,16 @@ public class MailService {
     }
 
     private void send(String to, String subject, String htmlBody) {
+        deliver(to, subject, htmlBody);
+    }
+
+    private boolean deliver(String to, String subject, String htmlBody) {
         if (to == null || to.isBlank()) {
-            return;
+            return false;
         }
         if (!isConfigured()) {
             log.info("Chưa cấu hình mail (MAIL_USERNAME) - bỏ qua email \"{}\" gửi tới {}", subject, to);
-            return;
+            return false;
         }
         try {
             MimeMessage message = sender.createMimeMessage();
@@ -93,8 +107,10 @@ public class MailService {
             helper.setText(layout(htmlBody), true);
             sender.send(message);
             log.info("Đã gửi email \"{}\" tới {}", subject, to);
+            return true;
         } catch (Exception ex) {
             log.warn("Gửi email \"{}\" tới {} thất bại: {}", subject, to, ex.getMessage());
+            return false;
         }
     }
 

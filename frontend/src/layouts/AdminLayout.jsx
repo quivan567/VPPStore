@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Tags, Users, X } from 'lucide-react'
+import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Tags, TicketPercent, Users, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/admin/products', label: 'Quản lý sản phẩm', icon: Boxes },
   { to: '/admin/categories', label: 'Quản lý danh mục', icon: Tags },
   { to: '/admin/orders', label: 'Quản lý đơn hàng', icon: ClipboardList },
+  { to: '/admin/coupons', label: 'Mã giảm giá', icon: TicketPercent },
   { to: '/admin/users', label: 'Quản lý khách hàng', icon: Users },
   { to: '/admin/tracking', label: 'Báo cáo thống kê', icon: Activity },
 ]
@@ -16,10 +17,10 @@ const NAV = [
 function Sidebar({ onNavigate, user }) {
   const linkCls = ({ isActive }) =>
     `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-      isActive ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+      isActive ? 'bg-white text-ink' : 'text-slate-300 hover:bg-white/10 hover:text-white'
     }`
   return (
-    <div className="flex h-full flex-col bg-[#172B4D] px-3 py-4">
+    <div className="flex h-full flex-col bg-ink px-3 py-4">
       <Link to="/admin" className="mb-6 flex items-center gap-2 px-2" onClick={onNavigate}>
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white">
           <PenLine size={20} />
@@ -29,7 +30,7 @@ function Sidebar({ onNavigate, user }) {
           <p className="text-[11px] uppercase tracking-wider text-slate-400">Admin Panel</p>
         </div>
       </Link>
-      <nav className="flex flex-1 flex-col gap-1" aria-label="Menu quản trị">
+      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label="Menu quản trị">
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={linkCls} onClick={onNavigate}>
             <Icon size={18} /> {label}
@@ -41,7 +42,7 @@ function Sidebar({ onNavigate, user }) {
       </Link>
       {user && (
         <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-sm font-bold text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white">
             {user.fullName?.trim().charAt(0).toUpperCase()}
           </span>
           <div className="min-w-0 leading-tight">
@@ -66,7 +67,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-paper">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
         <Sidebar user={user} />
       </aside>
@@ -85,13 +86,13 @@ export default function AdminLayout() {
           <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Mở menu">
             {open ? <X size={22} /> : <Menu size={22} />}
           </button>
-          <p className="text-sm font-semibold text-[#172B4D]">VPPStore Admin</p>
+          <p className="text-sm font-semibold text-ink">VPPStore Admin</p>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right leading-tight sm:block">
               <p className="text-sm font-semibold text-slate-800">{user?.fullName}</p>
               <p className="text-xs text-slate-500">{user?.email}</p>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#172B4D] text-sm font-bold text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
               {user?.fullName?.trim().charAt(0).toUpperCase()}
             </span>
             <button type="button" onClick={handleLogout} className="btn-secondary btn-sm" aria-label="Đăng xuất">

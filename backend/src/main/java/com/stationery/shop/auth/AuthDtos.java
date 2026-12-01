@@ -29,6 +29,20 @@ public final class AuthDtos {
             String password) {
     }
 
+    public record ForgotPasswordRequest(
+            @NotBlank(message = "Vui lòng nhập email")
+            @Pattern(regexp = EMAIL_REGEX, message = "Email không hợp lệ")
+            String email) {
+    }
+
+    public record ResetPasswordRequest(
+            @NotBlank(message = "Liên kết không hợp lệ")
+            String token,
+            @NotBlank(message = "Mật khẩu tối thiểu 6 ký tự")
+            @Size(min = 6, max = 72, message = "Mật khẩu từ 6 đến 72 ký tự")
+            String password) {
+    }
+
     public record LoginRequest(
             @NotBlank(message = "Vui lòng nhập email") String email,
             @NotBlank(message = "Vui lòng nhập mật khẩu") String password) {

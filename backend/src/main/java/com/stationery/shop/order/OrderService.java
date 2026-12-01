@@ -1,6 +1,7 @@
 package com.stationery.shop.order;
 
 import com.stationery.shop.auth.CurrentUser;
+import com.stationery.shop.coupon.CouponService;
 import com.stationery.shop.cart.CartDtos.CartDto;
 import com.stationery.shop.cart.CartDtos.CartItemDto;
 import com.stationery.shop.cart.CartService;
@@ -46,11 +47,13 @@ public class OrderService {
     private final CurrentUser currentUser;
     private final ApplicationEventPublisher events;
     private final VnPayProperties vnPay;
+    private final CouponService coupons;
 
     public OrderService(OrderRepository orders, OrderStatusLogRepository statusLogs, ProductRepository products,
                         CartService cartService, CurrentUser currentUser, ApplicationEventPublisher events,
-                        VnPayProperties vnPay) {
+                        VnPayProperties vnPay, CouponService coupons) {
         this.vnPay = vnPay;
+        this.coupons = coupons;
         this.orders = orders;
         this.statusLogs = statusLogs;
         this.products = products;
@@ -123,6 +126,19 @@ public class OrderService {
             order.getItems().add(item);
             total = total.add(subtotal);
         }
+        BigDecimal discount = BigDecimal.ZERO;
+        String couponCode = null;
+        if (req.couponCode() != null && !req.couponCode().isBlank()) {
+            CouponService.Quote quote = coupons.consume(req.couponCode(), total);
+            discount = quote.discount();
+            couponCode = quote.code();
+            total = quote.payable();
+        }
+        if (method == PaymentMethod.VNPAY && total.compareTo(BigDecimal.valueOf(1000)) < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Số tiền sau giảm giá chưa đủ để thanh toán VNPay");
+        }
+        order.setDiscountAmount(discount);
+        order.setCouponCode(couponCode);
         order.setTotalAmount(total);
         order.setPaymentMethod(method.name());
         // UNPAID, PENDING, orderDate: gia tri mac dinh trong entity Order

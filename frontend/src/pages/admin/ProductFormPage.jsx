@@ -22,7 +22,7 @@ const EMPTY = {
 function Section({ title, children, hint }) {
   return (
     <section className="card p-5">
-      <h2 className="text-base font-semibold text-[#172B4D]">{title}</h2>
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
       {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
@@ -41,6 +41,7 @@ export default function ProductFormPage() {
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [leaveOpen, setLeaveOpen] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
   useEffect(() => {
     if (!editing) {
@@ -205,7 +206,32 @@ export default function ProductFormPage() {
             </Field>
           </Section>
 
-          <Section title="Hình ảnh sản phẩm" hint="Hệ thống lưu đường dẫn ảnh (URL hoặc /products/p01.svg). Hỗ trợ JPG, PNG, SVG, WEBP.">
+          <Section title="Hình ảnh sản phẩm" hint="Tải file lên server (JPG, PNG, WEBP, GIF, tối đa 2MB) hoặc dán đường dẫn có sẵn.">
+            <Field label="Tải ảnh lên" error={errors.file}>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="block w-full text-sm text-slate-600"
+                disabled={uploading}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  setUploading(true)
+                  try {
+                    const { url } = await adminApi.uploadProductImage(file)
+                    setForm((f) => ({ ...f, imageUrl: url }))
+                    setDirty(true)
+                    toast.success('Đã tải ảnh lên')
+                  } catch (err) {
+                    toast.error(errorMessage(err))
+                  } finally {
+                    setUploading(false)
+                  }
+                }}
+              />
+              {uploading && <p className="mt-1 text-xs text-slate-500">Đang tải ảnh...</p>}
+            </Field>
             <Field label="Đường dẫn hình ảnh" error={errors.imageUrl}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <div className="relative flex-1">
@@ -253,7 +279,7 @@ export default function ProductFormPage() {
                 <span className="block text-sm font-medium text-slate-800">{form.status ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}</span>
                 <span className="text-xs text-slate-500">Sản phẩm ẩn sẽ không hiện trên trang bán hàng</span>
               </span>
-              <input type="checkbox" className="h-5 w-9 cursor-pointer accent-[#2563EB]" checked={form.status} onChange={set('status')} />
+              <input type="checkbox" className="h-5 w-9 cursor-pointer accent-ink" checked={form.status} onChange={set('status')} />
             </label>
           </Section>
         </div>

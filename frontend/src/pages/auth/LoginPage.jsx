@@ -92,6 +92,11 @@ export default function LoginPage() {
             </button>
           </div>
         </Field>
+        <div className="text-right">
+          <Link to="/forgot-password" className="text-sm font-medium text-ink hover:underline">
+            Quên mật khẩu?
+          </Link>
+        </div>
         {serverError && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {serverError}

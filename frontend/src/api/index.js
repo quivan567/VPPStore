@@ -9,6 +9,8 @@ export const authApi = {
   login: (payload) => data(api.post('/api/auth/login', payload)),
   logout: () => data(api.post('/api/auth/logout')),
   me: () => data(api.get('/api/auth/me')),
+  forgotPassword: (email) => data(api.post('/api/auth/forgot-password', { email })),
+  resetPassword: (payload) => data(api.post('/api/auth/reset-password', payload)),
 }
 
 export const profileApi = {
@@ -32,6 +34,7 @@ export const cartApi = {
 
 export const orderApi = {
   checkout: (payload) => data(api.post('/api/orders/checkout', payload)),
+  previewCoupon: (code) => data(api.post('/api/orders/coupon-preview', { code })),
   myOrders: () => data(api.get('/api/orders/my')),
   myOrder: (id) => data(api.get(`/api/orders/my/${id}`)),
 }
@@ -59,6 +62,16 @@ export const adminApi = {
   setProductStatus: (id, status) => data(api.patch(`/api/admin/products/${id}/status`, { status })),
   adjustProductStock: (id, payload) => data(api.patch(`/api/admin/products/${id}/stock`, payload)),
   deleteProduct: (id) => data(api.delete(`/api/admin/products/${id}`)),
+  uploadProductImage: (file) => {
+    const body = new FormData()
+    body.append('file', file)
+    return data(api.post('/api/admin/products/images', body, {
+      transformRequest: [(payload, headers) => {
+        delete headers['Content-Type']
+        return payload
+      }],
+    }))
+  },
 
   categories: (params) => data(api.get('/api/admin/categories', { params })),
   category: (id) => data(api.get(`/api/admin/categories/${id}`)),
@@ -81,4 +94,9 @@ export const adminApi = {
     data(api.patch(`/api/admin/orders/${id}/status`, { orderStatus, ...extra })),
   updateOrderItem: (orderId, itemId, quantity) =>
     data(api.patch(`/api/admin/orders/${orderId}/items/${itemId}`, { quantity })),
+
+  coupons: () => data(api.get('/api/admin/coupons')),
+  createCoupon: (payload) => data(api.post('/api/admin/coupons', payload)),
+  setCouponStatus: (id, active) => data(api.patch(`/api/admin/coupons/${id}/status`, { active })),
+  deleteCoupon: (id) => data(api.delete(`/api/admin/coupons/${id}`)),
 }

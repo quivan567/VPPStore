@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS orders (
     note             VARCHAR(500),
     order_date       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_amount     DECIMAL(12,0) NOT NULL DEFAULT 0,
+    discount_amount  DECIMAL(12,0) NOT NULL DEFAULT 0,
+    coupon_code      VARCHAR(30),
     payment_method   VARCHAR(20)   NOT NULL DEFAULT 'COD' COMMENT 'COD | VNPAY',
     payment_status   VARCHAR(20)   NOT NULL DEFAULT 'UNPAID' COMMENT 'UNPAID | PAID',
     order_status     VARCHAR(30)   NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING | CONFIRMED | SHIPPING | COMPLETED | CANCELLED',
@@ -112,6 +114,46 @@ CREATE TABLE IF NOT EXISTS payment_transactions (
     updated_at          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_payment_tx_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
     INDEX idx_payment_tx_order (order_id)
+);
+
+CREATE TABLE IF NOT EXISTS coupons (
+    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+    code         VARCHAR(30)   NOT NULL UNIQUE,
+    type         VARCHAR(20)   NOT NULL COMMENT 'PERCENT | FIXED',
+    value        DECIMAL(12,0) NOT NULL,
+    min_order    DECIMAL(12,0) NOT NULL DEFAULT 0,
+    expires_at   DATETIME,
+    active       BOOLEAN       NOT NULL DEFAULT TRUE,
+    usage_limit  INT,
+    used_count   INT           NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT       NOT NULL,
+    token_hash  VARCHAR(64)  NOT NULL,
+    expires_at  DATETIME     NOT NULL,
+    used_at     DATETIME,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    INDEX idx_reset_hash (token_hash)
+);
+
+CREATE TABLE IF NOT EXISTS chat_conversations (
+    id          VARCHAR(64) PRIMARY KEY,
+    user_id     BIGINT,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
+    conversation_id  VARCHAR(64)  NOT NULL,
+    role             VARCHAR(20)  NOT NULL,
+    content          VARCHAR(4000) NOT NULL,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_chat_msg_conversation FOREIGN KEY (conversation_id) REFERENCES chat_conversations (id) ON DELETE CASCADE,
+    INDEX idx_chat_msg_conversation (conversation_id)
 );
 
 -- User Tracking: moi dong la 1 su kien hanh vi (FE gui POST /api/tracking). user_id NULL = khach.

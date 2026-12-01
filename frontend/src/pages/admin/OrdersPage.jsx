@@ -49,9 +49,9 @@ function PctBadge({ value }) {
 
 function StatCard({ icon: Icon, label, value, pct, tone }) {
   const tones = {
-    navy: 'bg-[#172B4D]/10 text-[#172B4D]',
+    navy: 'bg-ink/10 text-ink',
     amber: 'bg-amber-100 text-amber-700',
-    blue: 'bg-blue-100 text-[#2563EB]',
+    blue: 'bg-blue-100 text-ink-soft',
     green: 'bg-emerald-100 text-emerald-700',
   }
   return (
@@ -61,7 +61,7 @@ function StatCard({ icon: Icon, label, value, pct, tone }) {
       </span>
       <div className="min-w-0">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#172B4D]">{value ?? '—'}</p>
+        <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{value ?? '—'}</p>
         <PctBadge value={pct} />
       </div>
     </div>
@@ -314,7 +314,7 @@ export default function OrdersPage() {
 
       {someSelected && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/80 px-4 py-3">
-          <p className="text-sm font-medium text-[#172B4D]">Đã chọn {selected.size} đơn</p>
+          <p className="text-sm font-medium text-ink">Đã chọn {selected.size} đơn</p>
           <select
             className="input w-auto min-w-[200px] bg-white"
             defaultValue=""
@@ -386,13 +386,13 @@ export default function OrdersPage() {
                         />
                       </td>
                       <td className="td">
-                        <Link to={`/admin/orders/${o.id}`} className="font-semibold text-[#2563EB] hover:underline">
+                        <Link to={`/admin/orders/${o.id}`} className="font-semibold text-ink-soft hover:underline">
                           {o.orderCode}
                         </Link>
                       </td>
                       <td className="td">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#172B4D]/10 text-sm font-bold text-[#172B4D]">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/10 text-sm font-bold text-ink">
                             {avatarLetter(name)}
                           </span>
                           <div className="min-w-0">
@@ -452,7 +452,7 @@ export default function OrdersPage() {
         onConfirm={applyBulk}
       />
       {busy && (
-        <div className="pointer-events-none fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-lg bg-[#172B4D] px-3 py-2 text-sm text-white shadow-lg">
+        <div className="pointer-events-none fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-lg bg-ink px-3 py-2 text-sm text-white shadow-lg">
           <Loader2 className="animate-spin" size={16} /> Đang xử lý...
         </div>
       )}

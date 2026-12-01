@@ -290,7 +290,7 @@ function Footer() {
             </ul>
           </div>
         </div>
-        <div className="border-t border-white/10 py-4 text-center text-xs text-white/45">
+        <div className="border-t border-white/10 py-4 pb-24 text-center text-xs text-white/45 sm:pb-4">
           © {new Date().getFullYear()} {SHOP_NAME}. Đồ án môn Lập trình Web Java.
         </div>
       </div>
