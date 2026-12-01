@@ -7,6 +7,7 @@ import com.stationery.shop.entity.OrderStatus;
 import com.stationery.shop.entity.PaymentMethod;
 import com.stationery.shop.entity.PaymentStatus;
 import com.stationery.shop.entity.PaymentTransaction;
+import com.stationery.shop.notification.NotificationService;
 import com.stationery.shop.payment.PaymentDtos.CreatePaymentResponse;
 import com.stationery.shop.payment.PaymentDtos.IpnResponse;
 import com.stationery.shop.payment.PaymentDtos.PaymentResult;
@@ -49,13 +50,15 @@ public class VnPayService {
     private final OrderRepository orders;
     private final PaymentTransactionRepository transactions;
     private final CurrentUser currentUser;
+    private final NotificationService notifications;
 
     public VnPayService(VnPayProperties props, OrderRepository orders, PaymentTransactionRepository transactions,
-                        CurrentUser currentUser) {
+                        CurrentUser currentUser, NotificationService notifications) {
         this.props = props;
         this.orders = orders;
         this.transactions = transactions;
         this.currentUser = currentUser;
+        this.notifications = notifications;
     }
 
     public boolean enabled() {
@@ -187,7 +190,8 @@ public class VnPayService {
         boolean success = "00".equals(responseCode) && "00".equals(txnStatus);
         if (success) {
             tx.setStatus(PaymentTransaction.Status.SUCCESS);
-            if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            boolean firstPaid = order.getPaymentStatus() != PaymentStatus.PAID;
+            if (!firstPaid) {
                 // Khach mo 2 link va tra ca 2 -> don da PAID tu giao dich khac, can hoan tien lan nay
                 log.warn("VNPay: don {} da thanh toan truoc do, nhan them thanh toan trung (txnRef={}) - can hoan tien",
                         order.getOrderCode(), txnRef);
@@ -197,6 +201,9 @@ public class VnPayService {
                 // Hiem: tien ve sau khi don da bi huy -> admin can hoan tien thu cong
                 log.warn("VNPay: don {} da huy nhung nhan duoc thanh toan (txnRef={}) - can hoan tien",
                         order.getOrderCode(), txnRef);
+            }
+            if (firstPaid) {
+                notifications.notifyPaymentSuccess(order);
             }
         } else {
             tx.setStatus(PaymentTransaction.Status.FAILED);

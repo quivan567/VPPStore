@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Banknote, CreditCard, Loader2 } from 'lucide-react'
+import { Banknote, CreditCard, Loader2, TicketPercent, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { orderApi, paymentApi } from '../../api'
+import CouponPickerModal from '../../components/CouponPickerModal'
 import { redirectToVnpay } from '../../components/PayVnpayButton'
 import { errorMessage, fieldErrors } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
@@ -30,6 +31,8 @@ export default function CheckoutPage() {
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState(null)
   const [applyingCoupon, setApplyingCoupon] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [applyingCode, setApplyingCode] = useState(null)
 
   useEffect(() => {
     paymentApi
@@ -95,19 +98,34 @@ export default function CheckoutPage() {
     }
   }
 
-  const applyCoupon = async () => {
+  const applyCouponCode = async (rawCode, { fromPicker = false } = {}) => {
+    const code = rawCode.trim()
+    if (!code) return
     setApplyingCoupon(true)
+    if (fromPicker) setApplyingCode(code)
     setErrors((er) => ({ ...er, couponCode: undefined }))
     try {
-      const quote = await orderApi.previewCoupon(couponInput.trim())
+      const quote = await orderApi.previewCoupon(code)
       setCoupon(quote)
+      setCouponInput(quote.code)
       toast.success(`Đã áp dụng mã ${quote.code}`)
+      if (fromPicker) setPickerOpen(false)
     } catch (err) {
       setCoupon(null)
       setErrors((er) => ({ ...er, couponCode: errorMessage(err) }))
+      toast.error(errorMessage(err))
     } finally {
       setApplyingCoupon(false)
+      setApplyingCode(null)
     }
+  }
+
+  const applyCoupon = () => applyCouponCode(couponInput)
+
+  const clearCoupon = () => {
+    setCoupon(null)
+    setCouponInput('')
+    setErrors((er) => ({ ...er, couponCode: undefined }))
   }
 
   const payable = coupon?.payable ?? cart.totalAmount
@@ -186,6 +204,16 @@ export default function CheckoutPage() {
               ))}
             </ul>
             <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">Mã giảm giá</p>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:underline"
+                  onClick={() => setPickerOpen(true)}
+                >
+                  <TicketPercent size={16} /> Chọn mã giảm giá
+                </button>
+              </div>
               <div className="flex gap-2">
                 <input
                   className={`input ${errors.couponCode ? 'input-error' : ''}`}
@@ -194,14 +222,24 @@ export default function CheckoutPage() {
                     setCouponInput(e.target.value.toUpperCase())
                     setCoupon(null)
                   }}
-                  placeholder="Mã giảm giá"
+                  placeholder="Nhập mã thủ công"
                   maxLength={30}
                 />
                 <button type="button" className="btn-secondary shrink-0" onClick={applyCoupon} disabled={applyingCoupon || !couponInput.trim()}>
-                  {applyingCoupon ? <Loader2 className="animate-spin" size={16} /> : 'Áp dụng'}
+                  {applyingCoupon && !applyingCode ? <Loader2 className="animate-spin" size={16} /> : 'Áp dụng'}
                 </button>
               </div>
               {errors.couponCode && <p className="text-xs text-red-600">{errors.couponCode}</p>}
+              {coupon && (
+                <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  <span>
+                    Đang dùng <strong className="font-mono">{coupon.code}</strong>
+                  </span>
+                  <button type="button" className="inline-flex items-center gap-1 text-xs font-medium hover:underline" onClick={clearCoupon}>
+                    <X size={14} /> Bỏ mã
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between text-sm text-slate-600">
                 <span>Tạm tính</span>
                 <span>{formatMoney(cart.totalAmount)}</span>
@@ -227,6 +265,13 @@ export default function CheckoutPage() {
           </div>
         </aside>
       </form>
+
+      <CouponPickerModal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        applyingCode={applyingCode}
+        onSelect={(code) => applyCouponCode(code, { fromPicker: true })}
+      />
     </div>
   )
 }

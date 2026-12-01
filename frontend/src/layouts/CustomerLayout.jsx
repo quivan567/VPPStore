@@ -18,6 +18,7 @@ import {
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
+import NotificationBell from '../components/NotificationBell'
 import WinterSnow from '../components/WinterSnow'
 import { SHOP_NAME } from '../utils/constants'
 import { trackEvent } from '../utils/tracking'
@@ -192,6 +193,7 @@ function Header({ showSnow, snowEnabled, onToggleSnow }) {
         <SearchBox className="hidden w-full max-w-xl lg:block" />
 
         <div className="ml-auto flex shrink-0 items-center justify-end gap-2 sm:gap-3">
+          <NotificationBell />
           <Link to="/cart" className="relative rounded-full p-2 text-ink transition hover:bg-paper" aria-label={`Giỏ hàng (${cart.totalQuantity} sản phẩm)`}>
             <ShoppingBag size={20} strokeWidth={1.7} />
             <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d8f56b] px-1 text-[11px] font-bold text-[#172c53]">

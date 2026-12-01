@@ -15,6 +15,7 @@ import com.stationery.shop.entity.OrderStatusLog;
 import com.stationery.shop.entity.PaymentMethod;
 import com.stationery.shop.entity.Product;
 import com.stationery.shop.entity.User;
+import com.stationery.shop.notification.NotificationService;
 import com.stationery.shop.repository.OrderRepository;
 import com.stationery.shop.repository.OrderStatusLogRepository;
 import com.stationery.shop.repository.ProductRepository;
@@ -48,10 +49,11 @@ public class OrderService {
     private final ApplicationEventPublisher events;
     private final VnPayProperties vnPay;
     private final CouponService coupons;
+    private final NotificationService notifications;
 
     public OrderService(OrderRepository orders, OrderStatusLogRepository statusLogs, ProductRepository products,
                         CartService cartService, CurrentUser currentUser, ApplicationEventPublisher events,
-                        VnPayProperties vnPay, CouponService coupons) {
+                        VnPayProperties vnPay, CouponService coupons, NotificationService notifications) {
         this.vnPay = vnPay;
         this.coupons = coupons;
         this.orders = orders;
@@ -60,6 +62,7 @@ public class OrderService {
         this.cartService = cartService;
         this.currentUser = currentUser;
         this.events = events;
+        this.notifications = notifications;
     }
 
     /**
@@ -126,10 +129,12 @@ public class OrderService {
             order.getItems().add(item);
             total = total.add(subtotal);
         }
+        BigDecimal itemsTotal = total;
         BigDecimal discount = BigDecimal.ZERO;
         String couponCode = null;
+        // Chi preview o day (chua ghi usage). consume sau khi order co id.
         if (req.couponCode() != null && !req.couponCode().isBlank()) {
-            CouponService.Quote quote = coupons.consume(req.couponCode(), total);
+            CouponService.Quote quote = coupons.preview(req.couponCode(), itemsTotal, user.getId());
             discount = quote.discount();
             couponCode = quote.code();
             total = quote.payable();
@@ -148,6 +153,10 @@ public class OrderService {
         orders.saveAndFlush(order);
         order.setOrderCode("VPP-%s-%04d".formatted(order.getOrderDate().format(CODE_DATE), order.getId()));
 
+        if (couponCode != null) {
+            coupons.consume(couponCode, itemsTotal, user, order);
+        }
+
         OrderStatusLog placed = new OrderStatusLog();
         placed.setOrder(order);
         placed.setFromStatus(null);
@@ -159,6 +168,7 @@ public class OrderService {
         // MailListener chi gui sau khi commit (AFTER_COMMIT + @Async)
         events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(),
                 order.getRecipientName(), order.getTotalAmount(), order.getPaymentMethod()));
+        notifications.notifyOrderPlaced(order);
 
         cartService.clearCart(session);
 

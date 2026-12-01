@@ -25,7 +25,7 @@ import java.util.List;
  * Bao mat: dang nhap bang HttpSession (cookie JSESSIONID), mat khau BCrypt, phan quyen theo vai tro.
  * <ul>
  *   <li>/api/admin/** : chi ADMIN</li>
- *   <li>/api/users/me, /api/orders/**, /api/auth/me, /api/payments/vnpay/create : phai dang nhap</li>
+ *   <li>/api/users/me, /api/orders/**, /api/notifications/**, /ws/**, /api/auth/me, /api/payments/vnpay/create : phai dang nhap</li>
  *   <li>/api/payments/vnpay/return|ipn : cong khai (du lieu duoc kiem chu ky HMAC)</li>
  *   <li>con lai (/api/auth/login|register|logout, san pham, gio hang, chatbot, tracking...): cong khai;
  *       gio hang tu dong gan voi tai khoan neu da dang nhap</li>
@@ -51,8 +51,11 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/auth/me", "/api/cart/**",
+                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/notifications/**",
+                                "/api/coupons/**", "/api/auth/me", "/api/cart/**",
                                 "/api/payments/vnpay/create").authenticated()
+                        // SockJS handshake: can session dang nhap (cookie JSESSIONID)
+                        .requestMatchers("/ws/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
@@ -81,6 +84,7 @@ public class SecurityConfig {
         config.setAllowCredentials(true); // de cookie Session hoat dong khi FE goi truc tiep (khong qua proxy Vite)
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
+        source.registerCorsConfiguration("/ws/**", config);
         return source;
     }
 

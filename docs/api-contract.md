@@ -12,7 +12,7 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 - Phân trang (0-based): `?page=0&size=12` → `{ content, page, size, totalElements, totalPages }`.
 - Phân quyền (BE **bắt buộc** tự kiểm tra, FE chỉ ẩn/hiện):
   - `/api/auth/**`, `GET /api/products/**`, `GET /api/categories`, `/api/cart/**`, `/api/chat/**`: công khai (cart theo Session).
-  - `/api/users/me`, `/api/orders/**`: đăng nhập (CUSTOMER hoặc ADMIN).
+  - `/api/users/me`, `/api/orders/**`, `/api/notifications/**`: đăng nhập (CUSTOMER hoặc ADMIN).
   - `/api/admin/**`: chỉ `ADMIN`.
 
 ## Đối tượng
@@ -82,6 +82,48 @@ Tất cả trả về **Cart** mới nhất.
 | POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?,paymentMethod?}` (`COD` mặc định \| `VNPAY`) | 201 Order. Giỏ rỗng → 400. VNPAY khi chưa cấu hình → 400 (`errors.paymentMethod`). `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (`paymentMethod`, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
 | GET | `/api/orders/my` | – | Mảng Order của chính mình, mới nhất trước. |
 | GET | `/api/orders/my/{id}` | – | Chỉ đơn của mình (404 nếu của người khác). |
+| POST | `/api/orders/coupon-preview` | `{code}` | `{code, discount, payable, subtotal}`. Tính từ giỏ Session; kiểm tra mã active/hạn/lượt/minOrder + **chưa từng dùng bởi user hiện tại**. Không ghi nhận đã dùng. |
+
+## 4a0. Mã giảm giá gợi ý (khách – cần đăng nhập)
+
+Mỗi tài khoản chỉ dùng một mã tối đa một lần (`coupon_usages`, UNIQUE coupon+user). Ghi nhận khi checkout; hoàn khi đơn `CANCELLED`.
+
+```jsonc
+// AvailableCoupon
+{ "id": 1, "code": "GIAM10", "type": "PERCENT", "value": 10, "minOrder": 50000,
+  "expiresAt": "...", "usageLimit": 100,
+  "status": "AVAILABLE" /* | USED | MIN_ORDER_NOT_MET | EXHAUSTED */,
+  "reason": null, "discountPreview": 15500 }
+```
+
+| Method | Path | Trả về | Ghi chú |
+|---|---|---|---|
+| GET | `/api/coupons/available` | Mảng AvailableCoupon | `userId` từ session; `subtotal` từ giỏ. Ẩn mã inactive/hết hạn. |
+
+## 4a. Thông báo in-app (khách – cần đăng nhập)
+
+Tự tạo khi: đặt hàng thành công, thanh toán VNPay thành công, admin cập nhật trạng thái đơn (dùng `customerMessage` nếu có).
+
+```jsonc
+// Notification
+{ "id": 1, "type": "ORDER_PLACED" /* | PAYMENT_SUCCESS | ORDER_STATUS */,
+  "title": "Đặt hàng thành công", "message": "...", "read": false,
+  "orderId": 12, "orderCode": "VPP-20261202-0001", "createdAt": "..." }
+```
+
+| Method | Path | Trả về | Ghi chú |
+|---|---|---|---|
+| GET | `/api/notifications` | Mảng Notification (mới nhất trước) | Chỉ của mình. |
+| GET | `/api/notifications/unread-count` | `{unreadCount}` | Badge chuông. |
+| POST | `/api/notifications/{id}/read` | Notification | Đánh dấu đã đọc; 404 nếu không phải của mình. |
+| POST | `/api/notifications/read-all` | `{unreadCount:0}` | Đánh dấu tất cả đã đọc. |
+
+### Realtime (STOMP over SockJS)
+
+- Endpoint handshake: `GET /ws/**` (SockJS), **bắt buộc đăng nhập** (cookie `JSESSIONID`).
+- Client subscribe: `/user/queue/notifications`.
+- Server đẩy payload `Notification` (cùng cấu trúc REST) sau khi **commit DB** (`convertAndSendToUser` theo email session — không tin `userId` từ client).
+- REST vẫn dùng để đồng bộ lịch sử / unread khi mở trang, login, reconnect.
 
 ## 4b. Thanh toán online – VNPay sandbox (`payment/`)
 

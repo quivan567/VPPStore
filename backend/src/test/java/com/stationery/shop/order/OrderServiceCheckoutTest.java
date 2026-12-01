@@ -6,6 +6,7 @@ import com.stationery.shop.cart.CartService;
 import com.stationery.shop.config.ApiException;
 import com.stationery.shop.coupon.CouponService;
 import com.stationery.shop.entity.User;
+import com.stationery.shop.notification.NotificationService;
 import com.stationery.shop.payment.VnPayProperties;
 import com.stationery.shop.repository.OrderRepository;
 import com.stationery.shop.repository.OrderStatusLogRepository;
@@ -34,6 +35,7 @@ class OrderServiceCheckoutTest {
     @Mock CurrentUser currentUser;
     @Mock ApplicationEventPublisher events;
     @Mock CouponService coupons;
+    @Mock NotificationService notifications;
 
     OrderService service;
 
@@ -41,7 +43,8 @@ class OrderServiceCheckoutTest {
     void setUp() {
         VnPayProperties vnPay = new VnPayProperties("", "", "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
                 "http://localhost:5173/payment/vnpay-return", 15, 30);
-        service = new OrderService(orders, statusLogs, products, cartService, currentUser, events, vnPay, coupons);
+        service = new OrderService(orders, statusLogs, products, cartService, currentUser, events, vnPay, coupons,
+                notifications);
     }
 
     @Test
