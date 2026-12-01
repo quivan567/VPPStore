@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { ShoppingBag } from 'lucide-react'
 import ProductImage from './ProductImage'
 import { formatMoney } from '../utils/format'
 import { useCart } from '../context/CartContext'
@@ -12,7 +12,7 @@ export default function ProductCard({ product }) {
   const lowStock = !soldOut && product.quantity <= LOW_STOCK
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl bg-white transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-28px_rgba(27,42,74,0.45)]">
+    <div className="store-product card group flex min-w-0 flex-col overflow-hidden transition hover:border-blue-400 hover:shadow-md">
       <Link to={`/products/${product.id}`} className="relative block overflow-hidden bg-paper">
         <ProductImage product={product} className="aspect-square transition duration-500 group-hover:scale-[1.03]" />
         {soldOut && (
@@ -27,27 +27,27 @@ export default function ProductCard({ product }) {
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{product.categoryName}</span>
+      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+        <span className="text-xs font-medium text-slate-600">{product.categoryName}</span>
         <Link
           to={`/products/${product.id}`}
-          className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-ink hover:opacity-80"
+          className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-ink hover:opacity-80"
           title={product.name}
         >
           {product.name}
         </Link>
 
         <div className="mt-auto flex flex-col gap-3 pt-2">
-          <span className="text-base font-bold text-ink">{formatMoney(product.price)}</span>
+          <span className="text-base font-bold text-[#2348ab] sm:text-lg">{formatMoney(product.price)}</span>
           <button
             type="button"
             disabled={soldOut || busy}
             onClick={() => addItem(product, 1)}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-ink px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2 py-2.5 text-sm font-semibold leading-tight text-ink transition hover:border-ink hover:bg-ink hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-600"
             aria-label={`Thêm ${product.name} vào giỏ hàng`}
             title={soldOut ? 'Hết hàng' : 'Thêm vào giỏ hàng'}
           >
-            <Plus size={16} /> {soldOut ? 'Hết hàng' : 'Thêm vào giỏ'}
+            <ShoppingBag size={16} className="shrink-0" aria-hidden="true" /> {soldOut ? 'Hết hàng' : 'Thêm vào giỏ'}
           </button>
         </div>
       </div>

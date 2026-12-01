@@ -22,10 +22,16 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             select p from Product p join p.category c
             where p.status = true and c.status = true
               and (:categoryId is null or c.id = :categoryId)
+              and (:minPrice is null or p.price >= :minPrice)
+              and (:maxPrice is null or p.price <= :maxPrice)
               and (:q = '' or lower(p.name) like lower(concat('%', :q, '%'))
                            or lower(coalesce(p.description, '')) like lower(concat('%', :q, '%')))
             """)
-    Page<Product> search(@Param("q") String q, @Param("categoryId") Long categoryId, Pageable pageable);
+    Page<Product> search(@Param("q") String q,
+                         @Param("categoryId") Long categoryId,
+                         @Param("minPrice") BigDecimal minPrice,
+                         @Param("maxPrice") BigDecimal maxPrice,
+                         Pageable pageable);
 
     @Query("select p from Product p join fetch p.category c where p.id = :id and p.status = true and c.status = true")
     Optional<Product> findActiveById(@Param("id") Long id);

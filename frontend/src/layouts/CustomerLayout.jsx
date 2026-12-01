@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  BookOpen,
   ClipboardList,
+  Grid2X2,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -24,37 +26,44 @@ import ChatWidget from '../features/chatbot/ChatWidget'
 
 function Logo({ light = false }) {
   return (
-    <Link to="/" className="group flex items-center gap-2" aria-label={`${SHOP_NAME} - Trang chủ`}>
-      <span className={`font-display text-2xl font-semibold tracking-tight sm:text-[1.7rem] ${light ? 'text-white' : 'text-ink'}`}>
+    <Link to="/" className="inline-flex shrink-0 items-center gap-2.5" aria-label={`${SHOP_NAME} - Trang chủ`}>
+      <span className="grid size-9 place-items-center rounded-xl bg-[#d8f56b] text-[#172c53]">
+        <BookOpen size={20} strokeWidth={2.5} aria-hidden="true" />
+      </span>
+      <span className={`whitespace-nowrap text-lg font-bold tracking-tight sm:text-2xl ${light ? 'text-white' : 'text-ink'}`}>
         {SHOP_NAME}
       </span>
     </Link>
   )
 }
 
-function SearchBox({ className = '', onDone }) {
+function SearchBox({ className = '' }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [q, setQ] = useState(params.get('q') ?? '')
+  const termFromUrl = params.get('q') ?? ''
+  const [q, setQ] = useState(termFromUrl)
+
+  useEffect(() => setQ(termFromUrl), [termFromUrl])
 
   const submit = (e) => {
     e.preventDefault()
     const term = q.trim()
     trackEvent('search', { term })
     navigate(term ? `/products?q=${encodeURIComponent(term)}` : '/products')
-    onDone?.()
   }
 
   return (
     <form onSubmit={submit} className={`relative ${className}`} role="search">
-      <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Tìm kiếm sổ tay, bút, giấy..."
-        className="input w-full rounded-full border-slate-200 bg-paper/70 py-2.5 pl-11 pr-4"
+        className="input h-11 w-full rounded-xl bg-slate-50 pr-14"
         aria-label="Tìm kiếm sản phẩm"
       />
+      <button type="submit" className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-lg bg-ink text-white hover:bg-ink-soft" aria-label="Tìm kiếm">
+        <Search size={19} aria-hidden="true" />
+      </button>
     </form>
   )
 }
@@ -140,18 +149,30 @@ function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { data: categories } = useAsync(() => catalogApi.categories(), [])
 
-  const navLink = ({ isActive }) =>
-    `whitespace-nowrap py-3 text-sm transition ${isActive ? 'font-semibold text-ink' : 'text-slate-600 hover:text-ink'}`
+  const { key, pathname, search } = useLocation()
+  const activeCategory = new URLSearchParams(search).get('categoryId')
+  const insideCatalog = pathname === '/products'
+  const navItem = 'flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition'
+  useEffect(() => setMobileOpen(false), [key])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [mobileOpen])
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md">
-      <div className="bg-ink px-4 py-2 text-center text-xs text-white/90 sm:text-sm">
-        Thanh toán khi nhận hàng (COD) · Mở hộp kiểm tra trước khi thanh toán
+    <header className="sticky top-0 z-30 bg-white shadow-sm">
+      <div className="bg-[#15264a] px-3 py-2 text-center text-xs font-medium text-white sm:text-sm">
+        Kiểm tra hàng trước khi thanh toán · Hỗ trợ COD
       </div>
 
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:gap-4">
         <div className="flex flex-1 items-center gap-2">
-          <button type="button" className="rounded-full p-2 text-ink hover:bg-paper lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Mở menu">
+          <button type="button" className="rounded-full p-2 text-ink hover:bg-paper lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Mở menu" aria-expanded={mobileOpen}>
             <Menu size={22} />
           </button>
           <Logo />
@@ -159,10 +180,10 @@ function Header() {
 
         <SearchBox className="hidden w-full max-w-xl lg:block" />
 
-        <div className="flex flex-1 items-center justify-end gap-2">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-2 sm:gap-3">
           <Link to="/cart" className="relative rounded-full p-2 text-ink transition hover:bg-paper" aria-label={`Giỏ hàng (${cart.totalQuantity} sản phẩm)`}>
             <ShoppingBag size={20} strokeWidth={1.7} />
-            <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold text-white">
+            <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d8f56b] px-1 text-[11px] font-bold text-[#172c53]">
               {cart.totalQuantity > 99 ? '99+' : cart.totalQuantity}
             </span>
           </Link>
@@ -174,26 +195,25 @@ function Header() {
         <SearchBox />
       </div>
 
-      <nav className="hidden border-t border-slate-100 lg:block" aria-label="Điều hướng chính">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4">
-          <div className="flex items-center gap-7">
-            <NavLink to="/" end className={navLink}>
-              Trang chủ
-            </NavLink>
-            <NavLink to="/products" end className={navLink}>
-              Sản phẩm
-            </NavLink>
-            {(categories ?? []).slice(0, 3).map((c) => (
-              <Link key={c.id} to={`/products?categoryId=${c.id}`} className="whitespace-nowrap py-3 text-sm text-slate-600 transition hover:text-ink">
-                {c.name}
+      <nav className="hidden bg-ink text-white lg:block" aria-label="Điều hướng chính">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5">
+          <div className="flex items-center gap-2">
+            <Link to="/products" className={`${navItem} ${insideCatalog && !activeCategory ? 'bg-[#d8f56b] text-[#172c53] hover:bg-[#e7fa9f]' : 'bg-white/10 hover:bg-white/20'}`}>
+              <Grid2X2 size={17} /> Tất cả sản phẩm
+            </Link>
+            <NavLink to="/" end className={`${navItem} hover:bg-white/10`}>Trang chủ</NavLink>
+            {(categories ?? []).slice(0, 5).map((category) => (
+              <Link
+                key={category.id}
+                to={`/products?categoryId=${category.id}`}
+                className={`${navItem} ${insideCatalog && String(category.id) === activeCategory ? 'bg-white/20' : 'hover:bg-white/10'}`}
+              >
+                {category.name}
               </Link>
             ))}
-            <Link to="/#about" className="whitespace-nowrap py-3 text-sm text-slate-600 transition hover:text-ink">
-              Về {SHOP_NAME}
-            </Link>
           </div>
-          <a href="#store-location" className="flex items-center gap-1.5 py-3 text-sm text-slate-500 transition hover:text-ink">
-            <MapPin size={15} /> Vị trí cửa hàng
+          <a href="#store-location" className={`${navItem} hover:bg-white/10`}>
+            <MapPin size={16} /> Cửa hàng
           </a>
         </div>
       </nav>
@@ -243,7 +263,7 @@ function Footer() {
     <footer className="mt-0">
       <div className="bg-ink text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-3">
-          <div id="store-location">
+          <div id="store-location" className="scroll-mt-44">
             <Logo light />
             <p className="mt-3 text-sm leading-relaxed text-white/70">
               Không gian văn phòng phẩm tinh tế cho học tập, sáng tạo và công việc mỗi ngày.

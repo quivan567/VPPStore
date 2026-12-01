@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -41,15 +42,24 @@ public class CatalogController {
                                              @RequestParam(required = false) Long categoryId,
                                              @RequestParam(defaultValue = "newest") String sort,
                                              @RequestParam(defaultValue = "0") int page,
-                                             @RequestParam(defaultValue = "12") int size) {
+                                             @RequestParam(defaultValue = "12") int size,
+                                             @RequestParam(required = false) BigDecimal minPrice,
+                                             @RequestParam(required = false) BigDecimal maxPrice) {
+        if ((minPrice != null && minPrice.signum() < 0)
+                || (maxPrice != null && maxPrice.signum() < 0)
+                || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Khoang gia khong hop le");
+        }
+        Sort newest = Sort.by(Sort.Order.desc("id"));
         Sort order = switch (sort) {
-            case "price_asc" -> Sort.by("price").ascending();
-            case "price_desc" -> Sort.by("price").descending();
-            case "name" -> Sort.by("name").ascending();
-            default -> Sort.by("id").descending();
+            case "price_asc" -> Sort.by(Sort.Order.asc("price")).and(newest);
+            case "price_desc" -> Sort.by(Sort.Order.desc("price")).and(newest);
+            case "name" -> Sort.by(Sort.Order.asc("name")).and(newest);
+            default -> newest;
         };
         int safeSize = Math.min(Math.max(size, 1), 60);
-        var result = productRepository.search(q.trim(), categoryId, PageRequest.of(Math.max(page, 0), safeSize, order));
+        var result = productRepository.search(q.trim(), categoryId, minPrice, maxPrice,
+                PageRequest.of(Math.max(page, 0), safeSize, order));
         return PageResponse.of(result, ProductDto::from);
     }
 
