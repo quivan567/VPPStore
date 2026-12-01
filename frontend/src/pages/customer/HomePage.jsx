@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Bot, PackageCheck, PackageSearch, RotateCcw, Wallet } from 'lucide-react'
+import { Backpack, Bot, FolderOpen, PackageCheck, PackageSearch, Printer, RotateCcw, Wallet } from 'lucide-react'
 import { catalogApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import ProductCard from '../../components/ProductCard'
@@ -15,6 +15,30 @@ const CATEGORY_IMAGES = {
   'Dụng cụ học tập': '/images/cat-school.jpg',
   'Dụng cụ văn phòng': '/images/cat-office.jpg',
 }
+
+const SHOP_SHORTCUTS = [
+  {
+    icon: Backpack,
+    label: 'Đồ dùng đi học',
+    description: 'Thước, compa, tẩy và hộp bút',
+    category: 'Dụng cụ học tập',
+    fallbackQuery: 'học',
+  },
+  {
+    icon: Printer,
+    label: 'Giấy in A4',
+    description: 'Giấy dùng cho máy in và photocopy',
+    category: 'Giấy',
+    query: 'giấy in A4',
+  },
+  {
+    icon: FolderOpen,
+    label: 'Sắp xếp hồ sơ',
+    description: 'File còng, bìa nhựa và kẹp tài liệu',
+    category: 'Dụng cụ văn phòng',
+    query: 'tài liệu',
+  },
+]
 
 const BENEFITS = [
   { icon: Wallet, title: 'Thanh toán khi nhận hàng', desc: 'Không cần thẻ, trả tiền mặt khi nhận (COD)' },
@@ -43,7 +67,8 @@ export default function HomePage() {
     return mixed
   }, [])
 
-  const notebookCat = (cats.data ?? []).find((c) => c.name === 'Vở - Sổ tay')
+  const categories = cats.data ?? []
+  const notebookCat = categories.find((category) => category.name === 'Vở - Sổ tay')
 
   // Link "/#about": doi du lieu phia tren tai xong roi moi cuon, neu khong vi tri bi lech
   const location = useLocation()
@@ -76,6 +101,37 @@ export default function HomePage() {
         </section>
       </Container>
 
+      <section className="pt-6 pb-3 sm:pt-8" aria-labelledby="shop-shortcuts-heading">
+        <Container>
+          <h2 id="shop-shortcuts-heading" className="mb-3 text-xl font-bold text-ink sm:text-2xl">Mua theo nhu cầu</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {SHOP_SHORTCUTS.map(({ icon: Icon, label, description, category, query, fallbackQuery }) => {
+              const match = categories.find((item) => item.name === category)
+              const params = new URLSearchParams()
+              if (match) params.set('categoryId', String(match.id))
+              if (query) params.set('q', query)
+              else if (!match) params.set('q', fallbackQuery)
+
+              return (
+                <Link
+                  key={label}
+                  to={`/products?${params}`}
+                  className="card group flex items-center gap-3 p-3 transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:p-4"
+                >
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-ink transition group-hover:bg-white">
+                    <Icon size={22} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block font-bold text-ink">{label}</span>
+                    <span className="mt-0.5 block text-sm text-slate-600">{description}</span>
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </Container>
+      </section>
+
       {/* Benefits */}
       <section className="py-4">
         <Container className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -98,7 +154,6 @@ export default function HomePage() {
         <Container>
           <div className="mb-5">
             <h2 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Danh mục sản phẩm</h2>
-            <p className="mt-2 text-sm text-slate-600">Chọn theo nhu cầu học tập và làm việc</p>
           </div>
           {cats.loading ? (
             <Spinner />
@@ -106,7 +161,7 @@ export default function HomePage() {
             <ErrorState message={cats.error} onRetry={cats.reload} />
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {(cats.data ?? []).map((c) => (
+              {categories.map((c) => (
                 <Link key={c.id} to={`/products?categoryId=${c.id}`} className="card group overflow-hidden text-center transition hover:border-blue-400">
                   <div className="overflow-hidden bg-paper">
                     <img
