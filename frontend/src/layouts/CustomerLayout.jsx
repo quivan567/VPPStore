@@ -11,12 +11,14 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  Snowflake,
   User as UserIcon,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
+import WinterSnow from '../components/WinterSnow'
 import { SHOP_NAME } from '../utils/constants'
 import { trackEvent } from '../utils/tracking'
 import ChatWidget from '../features/chatbot/ChatWidget'
@@ -140,7 +142,7 @@ function AccountMenu() {
   )
 }
 
-function Header() {
+function Header({ showSnow, snowEnabled, onToggleSnow }) {
   const { cart } = useCart()
   const { user } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -163,8 +165,20 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-30 bg-white shadow-sm">
-      <div className="bg-[#15264a] px-3 py-2 text-center text-xs font-medium text-white sm:text-sm">
+      <div className="relative bg-[#15264a] px-10 py-2 text-center text-xs font-medium text-white sm:text-sm">
         Kiểm tra hàng trước khi thanh toán · Hỗ trợ COD
+        {showSnow && (
+          <button
+            type="button"
+            onClick={onToggleSnow}
+            aria-label="Hiệu ứng tuyết rơi"
+            aria-pressed={snowEnabled}
+            title={snowEnabled ? 'Tắt hiệu ứng tuyết rơi' : 'Bật hiệu ứng tuyết rơi'}
+            className={`absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md hover:bg-white/15 motion-reduce:hidden ${snowEnabled ? 'text-sky-200' : 'text-slate-400'}`}
+          >
+            <Snowflake size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:gap-4">
@@ -305,10 +319,13 @@ function Footer() {
 export default function CustomerLayout() {
   const { pathname } = useLocation()
   const isHome = pathname === '/'
+  const showSnow = isHome || pathname === '/products' || pathname.startsWith('/products/')
+  const [snowEnabled, setSnowEnabled] = useState(true)
 
   return (
     <div className="storefront flex min-h-screen flex-col">
-      <Header />
+      <Header showSnow={showSnow} snowEnabled={snowEnabled} onToggleSnow={() => setSnowEnabled((enabled) => !enabled)} />
+      {showSnow && snowEnabled && <WinterSnow />}
       <main className={isHome ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6'}>
         <Outlet />
       </main>
