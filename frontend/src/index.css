@@ -223,44 +223,61 @@
 .winter-snow {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 35;
   overflow: hidden;
   pointer-events: none;
 }
 
-.winter-snow span {
+.winter-snow-track {
   position: absolute;
-  top: -1.5rem;
-  color: #f5fbff;
-  font-family: system-ui, sans-serif;
+  top: -1.2em;
   line-height: 1;
-  text-shadow: 0 0 2px #3e669b;
-  animation: winter-snow-fall linear infinite;
+  animation: winter-snow-fall var(--snow-fall-duration) linear var(--snow-start-delay) infinite both;
 }
 
-.winter-snow span:nth-child(3n) {
+.winter-snow-flake {
+  display: block;
+  color: #f5fbff;
+  font-family: system-ui, sans-serif;
+  text-shadow: 0 0 2px #3e669b;
+  animation: winter-snow-flutter var(--snow-flutter-duration) ease-in-out infinite;
+}
+
+.winter-snow-track:nth-child(3n) .winter-snow-flake {
   color: #bce5ff;
 }
 
 @keyframes winter-snow-fall {
-  0% {
+  from {
     opacity: 0;
-    transform: translate(0, 0) rotate(0deg);
+    transform: translateY(0);
   }
-  12%, 86% {
-    opacity: 0.8;
+  5%, 92% {
+    opacity: 0.85;
   }
-  50% {
-    transform: translate(calc(var(--snow-drift) * -0.3), 52dvh) rotate(30deg);
-  }
-  100% {
+  to {
     opacity: 0;
-    transform: translate(var(--snow-drift), calc(100dvh + 3rem)) rotate(75deg);
+    transform: translateY(calc(100dvh + 2.5em));
+  }
+}
+
+@keyframes winter-snow-flutter {
+  0%, 100% {
+    transform: translateX(calc(var(--snow-sway) * -0.3)) rotate(-12deg);
+  }
+  25% {
+    transform: translateX(var(--snow-sway)) rotate(32deg);
+  }
+  58% {
+    transform: translateX(calc(var(--snow-sway) * -0.7)) rotate(-27deg);
+  }
+  80% {
+    transform: translateX(calc(var(--snow-sway) * 0.35)) rotate(10deg);
   }
 }
 
 @media (max-width: 639px) {
-  .winter-snow span:nth-child(n + 8) {
+  .winter-snow-track:nth-child(n + 8) {
     display: none;
   }
 }
