@@ -7,10 +7,8 @@ React (Vite) + Spring Boot + Spring AI (Gemini, RAG) + MariaDB (nghiệp vụ) +
 - JDK 21
 - Node.js 20+
 - MariaDB, cổng 3306
-- PostgreSQL, cổng 5432, đã cài extension pgvector
+- PostgreSQL 17, cổng 5432, đã cài extension pgvector (mục bên dưới)
 - `mysql` và `psql` có trong PATH
-
-Windows không có sẵn pgvector trong bộ cài PostgreSQL. Cách cài xem `docs/HuongDan_Cai_PgVector.docx`.
 
 ## Cài đặt và chạy
 
@@ -96,4 +94,13 @@ Thẻ thử, ngân hàng NCB: số `9704198526191432198`, tên `NGUYEN VAN A`, n
 
 Máy cài cả MySQL và MariaDB thì MySQL có thể chiếm cổng 3306. App nối đúng cổng ghi trong `DB_URL` của `backend/.env`. Lỗi SQL gần `if exists` khi khởi động nghĩa là đang nối nhầm MySQL. Đổi sang cổng MariaDB, ví dụ `jdbc:mariadb://localhost:3307/stationery`. `SELECT VERSION();` phải có chữ MariaDB.
 
-PostgreSQL chưa có extension `vector` thì `scripts\init-db.ps1` dừng ở bước `pgvector-extensions.sql`. Cài extension rồi chạy lại script.
+## Cài pgvector trên Windows
+
+Bộ cài PostgreSQL không kèm pgvector. Làm một lần, đúng bản PostgreSQL 17.
+
+1. Tải pgvector 0.8.6 cho PostgreSQL 17 tại https://github.com/andreiramani/pgvector_pgsql_windows/releases (release `0.8.6_17`).
+2. Giải nén. Copy `vector.dll` vào thư mục `lib` của PostgreSQL. Copy `vector.control` và các file `vector*.sql` vào `share\extension`. Thư mục cài thường là `C:\Program Files\PostgreSQL\17`. Máy demo của nhóm là `D:\postgre`.
+3. Mở PowerShell với quyền Administrator rồi chạy `Restart-Service postgresql-x64-17`.
+4. Chạy `scripts\init-db.ps1`. Script tạo database `stationery_vector` và bật extension `vector`.
+
+Nếu script dừng ở `pgvector-extensions.sql` thì extension chưa được copy đúng chỗ hoặc service chưa restart. Cài lại rồi chạy script lần nữa.
