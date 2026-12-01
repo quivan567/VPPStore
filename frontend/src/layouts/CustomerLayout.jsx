@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 import {
   BookOpen,
   ClipboardList,
-  Grid2X2,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -18,8 +17,6 @@ import {
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
-import { catalogApi } from '../api'
-import { useAsync } from '../components/useAsync'
 import { SHOP_NAME } from '../utils/constants'
 import { trackEvent } from '../utils/tracking'
 import ChatWidget from '../features/chatbot/ChatWidget'
@@ -147,12 +144,12 @@ function Header() {
   const { cart } = useCart()
   const { user } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { data: categories } = useAsync(() => catalogApi.categories(), [])
-
-  const { key, pathname, search } = useLocation()
-  const activeCategory = new URLSearchParams(search).get('categoryId')
-  const insideCatalog = pathname === '/products'
+  const { key } = useLocation()
   const navItem = 'flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition'
+  const navLink = ({ isActive }) =>
+    `${navItem} ${isActive ? 'bg-[#d8f56b] text-[#172c53] hover:bg-[#e7fa9f]' : 'hover:bg-white/10'}`
+  const mobileNavLink = ({ isActive }) =>
+    `rounded-xl px-3 py-2.5 font-medium ${isActive ? 'bg-blue-50 text-ink' : 'hover:bg-paper'}`
   useEffect(() => setMobileOpen(false), [key])
 
   useEffect(() => {
@@ -198,19 +195,8 @@ function Header() {
       <nav className="hidden bg-ink text-white lg:block" aria-label="Điều hướng chính">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5">
           <div className="flex items-center gap-2">
-            <Link to="/products" className={`${navItem} ${insideCatalog && !activeCategory ? 'bg-[#d8f56b] text-[#172c53] hover:bg-[#e7fa9f]' : 'bg-white/10 hover:bg-white/20'}`}>
-              <Grid2X2 size={17} /> Tất cả sản phẩm
-            </Link>
-            <NavLink to="/" end className={`${navItem} hover:bg-white/10`}>Trang chủ</NavLink>
-            {(categories ?? []).slice(0, 5).map((category) => (
-              <Link
-                key={category.id}
-                to={`/products?categoryId=${category.id}`}
-                className={`${navItem} ${insideCatalog && String(category.id) === activeCategory ? 'bg-white/20' : 'hover:bg-white/10'}`}
-              >
-                {category.name}
-              </Link>
-            ))}
+            <NavLink to="/" end className={navLink}>Trang chủ</NavLink>
+            <NavLink to="/products" className={navLink}>Sản phẩm</NavLink>
           </div>
           <a href="#store-location" className={`${navItem} hover:bg-white/10`}>
             <MapPin size={16} /> Cửa hàng
@@ -228,19 +214,17 @@ function Header() {
                 <X size={20} />
               </button>
             </div>
-            <div className="mt-1 flex flex-1 flex-col gap-1 overflow-y-auto text-sm">
-              <Link to="/" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2.5 font-medium hover:bg-paper">
+            <nav className="mt-1 flex flex-1 flex-col gap-1 overflow-y-auto text-sm" aria-label="Điều hướng chính">
+              <NavLink to="/" end onClick={() => setMobileOpen(false)} className={mobileNavLink}>
                 Trang chủ
-              </Link>
-              <Link to="/products" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2.5 font-medium hover:bg-paper">
+              </NavLink>
+              <NavLink to="/products" onClick={() => setMobileOpen(false)} className={mobileNavLink}>
                 Sản phẩm
-              </Link>
-              {(categories ?? []).map((c) => (
-                <Link key={c.id} to={`/products?categoryId=${c.id}`} onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-600 hover:bg-paper">
-                  {c.name}
-                </Link>
-              ))}
-            </div>
+              </NavLink>
+              <a href="#store-location" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2.5 font-medium hover:bg-paper">
+                Cửa hàng
+              </a>
+            </nav>
             {!user && (
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
                 <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-secondary">
