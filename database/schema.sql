@@ -96,6 +96,22 @@ CREATE TABLE IF NOT EXISTS order_status_logs (
     INDEX idx_status_logs_order (order_id)
 );
 
+-- Thong bao in-app cho khach (dat hang, thanh toan, cap nhat trang thai don)
+CREATE TABLE IF NOT EXISTS notifications (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT        NOT NULL,
+    order_id    BIGINT        NULL,
+    type        VARCHAR(30)   NOT NULL COMMENT 'ORDER_PLACED | PAYMENT_SUCCESS | ORDER_STATUS',
+    title       VARCHAR(200)  NOT NULL,
+    message     VARCHAR(1000) NOT NULL,
+    is_read     BOOLEAN       NOT NULL DEFAULT FALSE,
+    created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_notifications_user  FOREIGN KEY (user_id)  REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_notifications_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE SET NULL,
+    INDEX idx_notifications_user_created (user_id, created_at),
+    INDEX idx_notifications_user_unread (user_id, is_read)
+);
+
 -- Thanh toan online (VNPay): moi lan khach bam thanh toan = 1 giao dich, 1 don co the thu nhieu lan
 CREATE TABLE IF NOT EXISTS payment_transactions (
     id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -126,6 +142,20 @@ CREATE TABLE IF NOT EXISTS coupons (
     active       BOOLEAN       NOT NULL DEFAULT TRUE,
     usage_limit  INT,
     used_count   INT           NOT NULL DEFAULT 0
+);
+
+-- 1 tai khoan chi dung moi ma giam gia toi da 1 lan
+CREATE TABLE IF NOT EXISTS coupon_usages (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    coupon_id   BIGINT   NOT NULL,
+    user_id     BIGINT   NOT NULL,
+    order_id    BIGINT   NOT NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_coupon_usages_coupon FOREIGN KEY (coupon_id) REFERENCES coupons (id) ON DELETE CASCADE,
+    CONSTRAINT fk_coupon_usages_user   FOREIGN KEY (user_id)   REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_coupon_usages_order  FOREIGN KEY (order_id)  REFERENCES orders (id) ON DELETE CASCADE,
+    CONSTRAINT uk_coupon_usages_coupon_user UNIQUE (coupon_id, user_id),
+    INDEX idx_coupon_usages_user (user_id)
 );
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (

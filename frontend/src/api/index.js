@@ -39,6 +39,17 @@ export const orderApi = {
   myOrder: (id) => data(api.get(`/api/orders/my/${id}`)),
 }
 
+export const couponApi = {
+  available: () => data(api.get('/api/coupons/available')),
+}
+
+export const notificationApi = {
+  list: () => data(api.get('/api/notifications')),
+  unreadCount: () => data(api.get('/api/notifications/unread-count')),
+  markRead: (id) => data(api.post(`/api/notifications/${id}/read`)),
+  markAllRead: () => data(api.post('/api/notifications/read-all')),
+}
+
 export const paymentApi = {
   config: () => data(api.get('/api/payments/config')),
   createVnpay: (orderId) => data(api.post('/api/payments/vnpay/create', { orderId })),

@@ -79,7 +79,17 @@ const groups = [
     [anon, 'GET', '/api/admin/dashboard', undefined, 401, 'chua dang nhap'],
     [customer, 'GET', '/api/admin/dashboard', undefined, 403, 'khach vao khu admin'],
     [anon, 'GET', '/api/orders/my', undefined, 401, 'chua dang nhap'],
+    [anon, 'GET', '/api/notifications', undefined, 401, 'chua dang nhap'],
     [admin, 'GET', '/api/admin/dashboard', undefined, 200, 'admin'],
+  ]],
+  ['Phan A - Thong bao khach', [
+    [customer, 'GET', '/api/notifications'],
+    [customer, 'GET', '/api/notifications/unread-count'],
+    [customer, 'POST', '/api/notifications/read-all'],
+  ]],
+  ['Phan A - Ma giam gia khach', [
+    [anon, 'GET', '/api/coupons/available', undefined, 401, 'chua dang nhap'],
+    [customer, 'GET', '/api/coupons/available'],
   ]],
   ['Phan A - Gio hang', [
     [customer, 'DELETE', '/api/cart'],

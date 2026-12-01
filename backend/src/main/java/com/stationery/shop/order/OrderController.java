@@ -1,5 +1,6 @@
 package com.stationery.shop.order;
 
+import com.stationery.shop.auth.CurrentUser;
 import com.stationery.shop.cart.CartService;
 import com.stationery.shop.coupon.CouponService;
 import com.stationery.shop.dto.OrderDto;
@@ -24,11 +25,14 @@ public class OrderController {
     private final OrderService orderService;
     private final CartService cartService;
     private final CouponService coupons;
+    private final CurrentUser currentUser;
 
-    public OrderController(OrderService orderService, CartService cartService, CouponService coupons) {
+    public OrderController(OrderService orderService, CartService cartService, CouponService coupons,
+                           CurrentUser currentUser) {
         this.orderService = orderService;
         this.cartService = cartService;
         this.coupons = coupons;
+        this.currentUser = currentUser;
     }
 
     public record CouponPreviewRequest(String code) {
@@ -41,7 +45,7 @@ public class OrderController {
     @PostMapping("/coupon-preview")
     public CouponPreviewResponse preview(@RequestBody CouponPreviewRequest body, HttpSession session) {
         var cart = cartService.getCart(session);
-        var quote = coupons.preview(body == null ? null : body.code(), cart.totalAmount());
+        var quote = coupons.preview(body == null ? null : body.code(), cart.totalAmount(), currentUser.requireId());
         return new CouponPreviewResponse(quote.code(), quote.discount(), quote.payable(), cart.totalAmount());
     }
 

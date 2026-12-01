@@ -14,6 +14,8 @@ import com.stationery.shop.entity.OrderStatusLog;
 import com.stationery.shop.entity.PaymentMethod;
 import com.stationery.shop.entity.PaymentStatus;
 import com.stationery.shop.entity.User;
+import com.stationery.shop.coupon.CouponService;
+import com.stationery.shop.notification.NotificationService;
 import com.stationery.shop.repository.OrderRepository;
 import com.stationery.shop.repository.OrderStatusLogRepository;
 import com.stationery.shop.repository.ProductRepository;
@@ -52,13 +54,18 @@ public class AdminOrderService {
     private final OrderStatusLogRepository statusLogs;
     private final ProductRepository products;
     private final CurrentUser currentUser;
+    private final NotificationService notifications;
+    private final CouponService coupons;
 
     public AdminOrderService(OrderRepository orders, OrderStatusLogRepository statusLogs,
-                             ProductRepository products, CurrentUser currentUser) {
+                             ProductRepository products, CurrentUser currentUser,
+                             NotificationService notifications, CouponService coupons) {
         this.orders = orders;
         this.statusLogs = statusLogs;
         this.products = products;
         this.currentUser = currentUser;
+        this.notifications = notifications;
+        this.coupons = coupons;
     }
 
     @Transactional(readOnly = true)
@@ -145,6 +152,7 @@ public class AdminOrderService {
 
         if (next == OrderStatus.CANCELLED) {
             restoreStock(order);
+            coupons.releaseForOrder(order);
         }
         // Chi don COD moi thu tien khi giao xong; don VNPay chi VnPayService.process duoc set PAID
         if (next == OrderStatus.COMPLETED && cod) {
@@ -154,6 +162,7 @@ public class AdminOrderService {
         order.setOrderStatus(next);
         writeLog(order, current, next, req.note(), req.customerMessage());
         orders.save(order);
+        notifications.notifyOrderStatus(order, next, req.customerMessage());
         return OrderDto.from(order, true, statusLogs.findByOrderIdOrderByCreatedAtAscIdAsc(id));
     }
 

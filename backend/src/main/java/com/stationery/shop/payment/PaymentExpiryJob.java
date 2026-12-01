@@ -1,5 +1,6 @@
 package com.stationery.shop.payment;
 
+import com.stationery.shop.coupon.CouponService;
 import com.stationery.shop.entity.Order;
 import com.stationery.shop.entity.OrderItem;
 import com.stationery.shop.entity.OrderStatus;
@@ -32,14 +33,17 @@ public class PaymentExpiryJob {
     private final OrderRepository orders;
     private final ProductRepository products;
     private final OrderStatusLogRepository statusLogs;
+    private final CouponService coupons;
     private final TransactionTemplate tx;
 
     public PaymentExpiryJob(VnPayProperties props, OrderRepository orders, ProductRepository products,
-                            OrderStatusLogRepository statusLogs, PlatformTransactionManager txManager) {
+                            OrderStatusLogRepository statusLogs, CouponService coupons,
+                            PlatformTransactionManager txManager) {
         this.props = props;
         this.orders = orders;
         this.products = products;
         this.statusLogs = statusLogs;
+        this.coupons = coupons;
         this.tx = new TransactionTemplate(txManager);
     }
 
@@ -68,6 +72,7 @@ public class PaymentExpiryJob {
             products.increaseStock(item.getProduct().getId(), item.getQuantity());
         }
         order.setOrderStatus(OrderStatus.CANCELLED);
+        coupons.releaseForOrder(order);
 
         OrderStatusLog entry = new OrderStatusLog();
         entry.setOrder(order);
