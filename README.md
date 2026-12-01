@@ -4,44 +4,36 @@ Bài tập lớn Lập trình Web Java. React (Vite) + Spring Boot + Spring AI (
 
 ## Chạy nhanh
 
-**Yêu cầu:** JDK 21, Node.js 20+, **MariaDB** (cổng 3306) + **PostgreSQL** có extension **pgvector** (cổng 5432).
+**Yêu cầu:** JDK 21, Node.js 20+, MariaDB cổng 3306, PostgreSQL cổng 5432 đã cài extension pgvector. `mysql` và `psql` nên có trong PATH. Windows chưa có sẵn pgvector trong bộ cài; cách cài xem `docs/HuongDan_Cai_PgVector.docx`.
 
 ```powershell
-# 0) Cấu hình: copy backend\.env.example thành backend\.env
-#    Bắt buộc: DB_PASSWORD (MariaDB), PG_PASSWORD (PostgreSQL)
-#    Tùy chọn: GEMINI_API_KEY (chatbot AI), MAIL_USERNAME + MAIL_PASSWORD (gửi email)
+# 0) Cấu hình. Bắt buộc: DB_PASSWORD, PG_PASSWORD.
+#    Không có GEMINI_API_KEY / mail / VNPay thì app vẫn chạy (chat tìm từ khóa, chỉ COD, không gửi mail).
 cd backend
 copy .env.example .env
 
-# 1) MariaDB — nghiệp vụ
+# 1) Tạo hai database và nạp dữ liệu mẫu
 cd ..
-mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
-mysql -u root -p --default-character-set=utf8mb4 stationery -e "source database/seed.sql"
-# Muốn đưa dữ liệu về như ban đầu: DROP DATABASE stationery rồi chạy lại 2 lệnh trên.
+powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
 
-# 1b) PostgreSQL — vector chatbot (máy này: D:\postgre\bin)
-#     Cần cài extension pgvector vào PostgreSQL trước (Windows không có sẵn trong installer).
-#     Cách nhanh: Docker `pgvector/pgvector`, hoặc build/copy vector.dll vào D:\postgre\lib + share\extension
-#     rồi restart service postgresql-x64-17.
-& "D:\postgre\bin\psql.exe" -U postgres -d postgres -c "CREATE DATABASE stationery_vector;"
-& "D:\postgre\bin\psql.exe" -U postgres -d stationery_vector -f database\pgvector-extensions.sql
-
-
-
-# 2) Backend (cổng 8080)
+# 2) Backend, cổng 8080. IntelliJ: Working directory = thư mục backend
 cd backend
-.\mvnw.cmd spring-boot:run     # hoặc chạy BackendApplication trong IntelliJ (Working directory = thư mục backend)
+.\mvnw.cmd spring-boot:run
 
-# 3) Frontend (cổng 5173) – gọi backend thật qua proxy /api
-cd frontend
+# 3) Frontend, cổng 5173
+cd ..\frontend
 npm install
 npm run dev
 ```
 
-
 Mở http://localhost:5173.
 
-> `mvnw test` cũng cần MariaDB đang chạy và đã nạp dữ liệu mẫu.
+- Swagger: http://localhost:8080/swagger-ui.html
+- Postman: import `docs/postman/VPP-Store.postman_collection.json` và `docs/postman/VPP-Store.postman_environment.json`
+- Test không cần database: `cd backend` rồi `.\mvnw.cmd test`
+- Test khởi động cả app (cần MariaDB + PostgreSQL đang chạy): `.\mvnw.cmd test -Dgroups=integration`
+
+Muốn tạo lại dữ liệu MariaDB từ đầu: `DROP DATABASE stationery;` rồi chạy lại `scripts\init-db.ps1`.
 
 ### Biết chức năng nào chưa làm xong
 Với backend đang chạy:
