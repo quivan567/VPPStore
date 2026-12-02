@@ -1,8 +1,11 @@
 package com.stationery.shop.auth;
 
+import com.stationery.shop.auth.AuthDtos.ForgotPasswordRequest;
 import com.stationery.shop.auth.AuthDtos.LoginRequest;
 import com.stationery.shop.auth.AuthDtos.RegisterRequest;
+import com.stationery.shop.auth.AuthDtos.ResetPasswordRequest;
 import com.stationery.shop.auth.AuthDtos.UpdateProfileRequest;
+import com.stationery.shop.mail.MailService;
 import com.stationery.shop.config.ApiException;
 import com.stationery.shop.dto.UserDto;
 import com.stationery.shop.entity.Role;
@@ -13,7 +16,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.HexFormat;
 
 @Service
 public class AuthService {
@@ -21,15 +31,23 @@ public class AuthService {
     private static final String EMAIL_TAKEN = "Email đã được sử dụng";
 
     private final UserRepository users;
+    private final PasswordResetTokenRepository resetTokens;
     private final PasswordEncoder encoder;
     private final ApplicationEventPublisher events;
+    private final MailService mail;
+    private final String shopUrl;
     /** Hash gia de so sanh khi email khong ton tai -> thoi gian phan hoi khong tiet lo email co ton tai hay khong. */
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder encoder, ApplicationEventPublisher events) {
+    public AuthService(UserRepository users, PasswordResetTokenRepository resetTokens, PasswordEncoder encoder,
+                       ApplicationEventPublisher events, MailService mail,
+                       @Value("${app.mail.shop-url:http://localhost:5173}") String shopUrl) {
         this.users = users;
+        this.resetTokens = resetTokens;
         this.encoder = encoder;
         this.events = events;
+        this.mail = mail;
+        this.shopUrl = shopUrl;
         this.dummyHash = encoder.encode("not-a-real-password");
     }
 
@@ -92,6 +110,53 @@ public class AuthService {
             throw ApiException.field(HttpStatus.CONFLICT, "email", EMAIL_TAKEN);
         }
         return UserDto.from(user);
+    }
+
+    /**
+     * Gui link dat lai mat khau. Email khong ton tai van tra thanh cong de khong lo tai khoan.
+     * Chua cau hinh mail thi 503.
+     */
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest req) {
+        User user = users.findByEmailIgnoreCase(req.email().trim()).orElse(null);
+        if (user == null || !user.isStatus()) {
+            return;
+        }
+        byte[] raw = new byte[32];
+        new SecureRandom().nextBytes(raw);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        resetTokens.deleteByUser_Id(user.getId());
+        PasswordResetToken row = new PasswordResetToken();
+        row.setUser(user);
+        row.setTokenHash(sha256(token));
+        row.setExpiresAt(LocalDateTime.now().plusMinutes(30));
+        resetTokens.save(row);
+        String link = shopUrl.replaceAll("/$", "") + "/reset-password?token=" + token;
+        if (!mail.sendResetLink(user.getEmail(), link)) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Chưa gửi được email đặt lại mật khẩu. Hãy cấu hình MAIL_USERNAME trong backend/.env rồi thử lại.");
+        }
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest req) {
+        PasswordResetToken row = resetTokens.findByTokenHashAndUsedAtIsNull(sha256(req.token().trim()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã dùng"));
+        if (row.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Liên kết đặt lại mật khẩu đã hết hạn");
+        }
+        User user = row.getUser();
+        user.setPassword(encoder.encode(req.password()));
+        row.setUsedAt(LocalDateTime.now());
+    }
+
+    private static String sha256(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private User load(Long userId) {

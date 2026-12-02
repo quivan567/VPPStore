@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, ShoppingBag, ShoppingCart } from 'lucide-react'
+import { ChevronRight, Loader2, ShoppingBag, ShoppingCart } from 'lucide-react'
 import { catalogApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import { useCart } from '../../context/CartContext'
 import ProductImage from '../../components/ProductImage'
 import ProductCard from '../../components/ProductCard'
-import { EmptyState, ErrorState, QuantityInput, Spinner } from '../../components/ui'
-import { formatMoney } from '../../utils/format'
+import ProductGridSkeleton from '../../components/ProductGridSkeleton'
+import { EmptyState, ErrorState, QuantityInput } from '../../components/ui'
+import ProductPrice from '../../components/ProductPrice'
 import { trackEvent } from '../../utils/tracking'
+import { storeCategoryName } from '../../utils/constants'
+
+const RELATED_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'
 
 export default function ProductDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { addItem, busy, cart } = useCart()
   const [qty, setQty] = useState(1)
+  const [cartAction, setCartAction] = useState(null)
 
   const { data: product, loading, error, reload } = useAsync(() => catalogApi.product(id), [id])
   const related = useAsync(
@@ -31,7 +36,26 @@ export default function ProductDetailPage() {
     if (product) trackEvent('view_product', { productId: product.id, name: product.name })
   }, [product])
 
-  if (loading) return <Spinner className="py-24" label="Đang tải sản phẩm..." />
+  if (loading) {
+    return (
+      <div>
+        <span role="status" className="sr-only">Đang tải sản phẩm…</span>
+        <div className="motion-safe:animate-pulse" aria-hidden="true">
+          <div className="mb-4 h-5 w-1/2 rounded bg-slate-200 sm:w-1/3" />
+          <div className="card grid gap-8 p-4 sm:p-6 md:grid-cols-2">
+            <div className="aspect-square rounded-xl bg-slate-100" />
+            <div className="space-y-4">
+              <div className="h-4 w-1/4 rounded bg-slate-100" />
+              <div className="h-8 w-3/4 rounded bg-slate-100" />
+              <div className="h-8 w-1/3 rounded bg-slate-100" />
+              <div className="h-4 w-1/2 rounded bg-slate-100" />
+              <div className="h-11 w-2/3 rounded-xl bg-slate-100" />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (error || !product) {
     return (
       <div className="card">
@@ -58,13 +82,17 @@ export default function ProductDetailPage() {
   const soldOut = product.quantity <= 0
   const relatedItems = (related.data?.content ?? []).filter((p) => p.id !== product.id).slice(0, 4)
 
-  const add = async () => {
-    const ok = await addItem(product, qty)
-    if (ok) setQty(1)
-    return ok
-  }
-  const buyNow = async () => {
-    if (await add()) navigate('/cart')
+  const add = async (action) => {
+    if (busy || cartAction) return
+    setCartAction(action)
+    try {
+      if (await addItem(product, qty)) {
+        setQty(1)
+        if (action === 'buy') navigate('/cart')
+      }
+    } finally {
+      setCartAction(null)
+    }
   }
 
   return (
@@ -74,7 +102,7 @@ export default function ProductDetailPage() {
         <ChevronRight size={14} />
         <Link to="/products" className="hover:text-ink hover:underline">Sản phẩm</Link>
         <ChevronRight size={14} />
-        <Link to={`/products?categoryId=${product.categoryId}`} className="hover:text-ink hover:underline">{product.categoryName}</Link>
+        <Link to={`/products?categoryId=${product.categoryId}`} className="hover:text-ink hover:underline">{storeCategoryName(product.categoryName)}</Link>
         <ChevronRight size={14} />
         <span className="line-clamp-1 text-slate-700">{product.name}</span>
       </nav>
@@ -83,12 +111,20 @@ export default function ProductDetailPage() {
         <ProductImage product={product} className="aspect-square rounded-xl" emojiSize="text-8xl" />
         <div className="flex flex-col">
           <Link to={`/products?categoryId=${product.categoryId}`} className="text-sm font-medium text-ink hover:underline">
-            {product.categoryName}
+            {storeCategoryName(product.categoryName)}
           </Link>
           <h1 className="mt-1 text-2xl font-bold text-slate-800">{product.name}</h1>
           <p className="mt-0.5 text-xs text-slate-400">Mã sản phẩm: SP{String(product.id).padStart(4, '0')}</p>
+          {(product.brand || product.productType) && (
+            <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+              {product.brand && <div><dt className="inline">Nhãn hàng </dt><dd className="inline font-semibold text-ink">{product.brand}</dd></div>}
+              {product.productType && <div><dt className="inline">Loại </dt><dd className="inline font-semibold text-ink">{product.productType}</dd></div>}
+            </dl>
+          )}
 
-          <p className="mt-4 text-3xl font-extrabold text-red-600">{formatMoney(product.price)}</p>
+          <div className="mt-4">
+            <ProductPrice price={product.price} originalPrice={product.originalPrice} large />
+          </div>
 
           <p className="mt-3 text-sm">
             {soldOut ? (
@@ -102,16 +138,18 @@ export default function ProductDetailPage() {
 
           <div className="mt-5 flex items-center gap-4">
             <span className="text-sm font-medium text-slate-700">Số lượng</span>
-            <QuantityInput value={qty} min={1} max={Math.max(available, 1)} onChange={setQty} disabled={soldOut || available === 0} />
+            <QuantityInput value={qty} min={1} max={Math.max(available, 1)} onChange={setQty} disabled={soldOut || available === 0 || busy} />
           </div>
           {inCart > 0 && <p className="mt-2 text-xs text-slate-500">Bạn đã có {inCart} sản phẩm này trong giỏ hàng.</p>}
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" className="btn-secondary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy} onClick={add}>
-              <ShoppingCart size={18} /> Thêm vào giỏ
+            <button type="button" className="btn-secondary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy || !!cartAction} onClick={() => add('add')}>
+              {cartAction === 'add' ? <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" /> : <ShoppingCart size={18} aria-hidden="true" />}
+              {cartAction === 'add' ? 'Đang thêm…' : 'Thêm vào giỏ'}
             </button>
-            <button type="button" className="btn-primary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy} onClick={buyNow}>
-              Mua ngay
+            <button type="button" className="btn-primary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy || !!cartAction} onClick={() => add('buy')}>
+              {cartAction === 'buy' && <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" />}
+              {cartAction === 'buy' ? 'Đang chuẩn bị giỏ hàng…' : 'Mua ngay'}
             </button>
           </div>
 
@@ -122,14 +160,16 @@ export default function ProductDetailPage() {
         </div>
       </div>
 
-      {relatedItems.length > 0 && (
+      {(related.loading || relatedItems.length > 0) && (
         <section className="mt-10">
           <h2 className="mb-4 text-xl font-bold text-slate-800">Sản phẩm cùng loại</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {relatedItems.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
+          {related.loading ? (
+            <ProductGridSkeleton count={4} className={RELATED_GRID} />
+          ) : (
+            <div className={RELATED_GRID}>
+              {relatedItems.map((p) => <ProductCard key={p.id} product={p} />)}
+            </div>
+          )}
         </section>
       )}
     </div>

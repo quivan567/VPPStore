@@ -1,31 +1,44 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ShoppingCart, Trash2 } from 'lucide-react'
+import { Loader2, ShoppingCart, Trash2 } from 'lucide-react'
 import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import ProductImage from '../../components/ProductImage'
-import { ConfirmDialog, EmptyState, PageHeader, QuantityInput, Spinner } from '../../components/ui'
+import { ConfirmDialog, EmptyState, ErrorState, PageHeader, QuantityInput, Spinner } from '../../components/ui'
 import { formatMoney } from '../../utils/format'
 
 export default function CartPage() {
-  const { cart, loading, busy, updateQuantity, removeItem, clearCart } = useCart()
+  const { cart, loading, loadError, refresh, busy, pending, updateQuantity, removeItem, clearCart } = useCart()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const [confirmClear, setConfirmClear] = useState(false)
+  const clearing = pending?.type === 'clear'
 
   if (loading) return <Spinner className="py-24" label="Đang tải giỏ hàng..." />
+  if (loadError) return <ErrorState message={loadError} onRetry={() => refresh()} />
 
   if (cart.items.length === 0) {
     return (
       <div className="card">
         <EmptyState
           icon={ShoppingCart}
-          title="Giỏ hàng của bạn đang trống"
-          description="Hãy chọn thêm sản phẩm yêu thích để bắt đầu mua sắm."
+          title={isAuthenticated ? 'Giỏ hàng của bạn đang trống' : 'Đăng nhập để xem giỏ hàng'}
+          description={
+            isAuthenticated
+              ? 'Hãy chọn thêm sản phẩm yêu thích để bắt đầu mua sắm.'
+              : 'Giỏ hàng được lưu theo tài khoản. Đăng nhập hoặc tạo tài khoản để lưu và xem lại sản phẩm.'
+          }
           action={
-            <Link to="/products" className="btn-primary">
-              Tiếp tục mua sắm
-            </Link>
+            isAuthenticated ? (
+              <Link to="/products" className="btn-primary">
+                Tiếp tục mua sắm
+              </Link>
+            ) : (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/login" className="btn-primary">Đăng nhập</Link>
+                <Link to="/register" className="btn-secondary">Tạo tài khoản</Link>
+              </div>
+            )
           }
         />
       </div>
@@ -46,7 +59,7 @@ export default function CartPage() {
         title="Giỏ hàng"
         subtitle={`${cart.totalQuantity} sản phẩm`}
         actions={
-          <button type="button" className="btn-ghost btn-sm text-red-600" onClick={() => setConfirmClear(true)}>
+          <button type="button" className="btn-ghost btn-sm text-red-600" onClick={() => setConfirmClear(true)} disabled={busy}>
             <Trash2 size={15} /> Xóa tất cả
           </button>
         }
@@ -69,11 +82,18 @@ export default function CartPage() {
                     disabled={busy}
                     onClick={() => removeItem(item.productId)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                    aria-label={`Xóa ${item.name} khỏi giỏ hàng`}
+                    aria-label={`${pending?.type === 'remove' && pending.productId === item.productId ? 'Đang xóa' : 'Xóa'} ${item.name} khỏi giỏ hàng`}
                   >
-                    <Trash2 size={17} />
+                    {pending?.type === 'remove' && pending.productId === item.productId
+                      ? <Loader2 size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+                      : <Trash2 size={17} aria-hidden="true" />}
                   </button>
                 </div>
+                {pending?.type === 'update' && pending.productId === item.productId && (
+                  <p role="status" className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                    <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" /> Đang cập nhật số lượng…
+                  </p>
+                )}
                 <p className="text-sm text-slate-500">Đơn giá: {formatMoney(item.unitPrice)}</p>
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   <QuantityInput
@@ -91,7 +111,7 @@ export default function CartPage() {
           ))}
         </div>
 
-        <aside className="lg:sticky lg:top-36 lg:self-start">
+        <aside className="lg:sticky lg:top-[var(--store-header-clearance)] lg:self-start">
           <div className="card p-5">
             <h2 className="mb-4 text-base font-semibold text-slate-800">Tóm tắt đơn hàng</h2>
             <dl className="space-y-2 text-sm">
@@ -123,12 +143,12 @@ export default function CartPage() {
         open={confirmClear}
         title="Xóa toàn bộ giỏ hàng"
         message="Bạn có chắc muốn xóa tất cả sản phẩm khỏi giỏ hàng?"
-        confirmText="Xóa tất cả"
+        confirmText={clearing ? 'Đang xóa…' : 'Xóa tất cả'}
         danger
-        onClose={() => setConfirmClear(false)}
+        loading={clearing}
+        onClose={() => !clearing && setConfirmClear(false)}
         onConfirm={async () => {
-          await clearCart()
-          setConfirmClear(false)
+          if (await clearCart()) setConfirmClear(false)
         }}
       />
     </div>

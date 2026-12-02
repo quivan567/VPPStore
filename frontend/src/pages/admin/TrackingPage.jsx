@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { Download, Eye, MessageCircle, MousePointerClick, Search, ShoppingBag, ShoppingCart, Sparkles, Trash2, Users } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { Download, Eye, MessageCircle, MousePointerClick, Search, ShoppingBag, ShoppingCart, Sparkles, Users } from 'lucide-react'
 import { adminApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
-import { ConfirmDialog, EmptyState, ErrorState, PageHeader, Spinner } from '../../components/ui'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '../../components/ui'
 import { formatDateTime } from '../../utils/format'
-import { errorMessage } from '../../api/client'
 
 const EVENT_LABEL = {
   page_view: 'Xem trang',
@@ -82,43 +80,9 @@ const RANGES = [
 export default function TrackingPage() {
   const [days, setDays] = useState(7)
   const [filter, setFilter] = useState('')
-  const [confirmClear, setConfirmClear] = useState(false)
-  const [busy, setBusy] = useState(false)
 
   const summary = useAsync(() => adminApi.trackingSummary({ days }), [days])
   const recentList = useAsync(() => adminApi.trackingEvents({ name: filter, size: 50 }), [filter])
-
-  const reloadAll = () => {
-    summary.reload()
-    recentList.reload()
-  }
-
-  const addDemo = async () => {
-    setBusy(true)
-    try {
-      const { created } = await adminApi.trackingDemo()
-      reloadAll()
-      toast.success(`Đã thêm ${created} sự kiện mẫu`)
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const clearAll = async () => {
-    setBusy(true)
-    try {
-      await adminApi.trackingClear()
-      setConfirmClear(false)
-      reloadAll()
-      toast.success('Đã xóa dữ liệu tracking')
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(recentList.data ?? [], null, 2)], { type: 'application/json' })
@@ -152,14 +116,8 @@ export default function TrackingPage() {
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </select>
-            <button type="button" className="btn-secondary" onClick={addDemo} disabled={busy}>
-              <Sparkles size={16} /> Tạo dữ liệu mẫu
-            </button>
             <button type="button" className="btn-secondary" onClick={exportJson} disabled={!recent.length}>
               <Download size={16} /> Xuất JSON
-            </button>
-            <button type="button" className="btn-secondary text-red-600" onClick={() => setConfirmClear(true)} disabled={busy}>
-              <Trash2 size={16} /> Xóa
             </button>
           </div>
         }
@@ -181,7 +139,7 @@ export default function TrackingPage() {
           <EmptyState
             icon={MousePointerClick}
             title="Chưa có dữ liệu hành vi"
-            description='Hãy duyệt trang bán hàng (xem sản phẩm, tìm kiếm, thêm giỏ...) rồi quay lại đây, hoặc bấm "Tạo dữ liệu mẫu".'
+            description="Hãy duyệt trang bán hàng (xem sản phẩm, tìm kiếm, thêm giỏ...) rồi quay lại đây."
           />
         </div>
       ) : (
@@ -233,17 +191,6 @@ export default function TrackingPage() {
           </section>
         </>
       )}
-
-      <ConfirmDialog
-        open={confirmClear}
-        title="Xóa dữ liệu tracking"
-        message="Toàn bộ sự kiện tracking đã lưu trong cơ sở dữ liệu sẽ bị xóa. Bạn chắc chắn chứ?"
-        confirmText="Xóa"
-        danger
-        loading={busy}
-        onClose={() => setConfirmClear(false)}
-        onConfirm={clearAll}
-      />
     </div>
   )
 }

@@ -9,6 +9,8 @@ export const authApi = {
   login: (payload) => data(api.post('/api/auth/login', payload)),
   logout: () => data(api.post('/api/auth/logout')),
   me: () => data(api.get('/api/auth/me')),
+  forgotPassword: (email) => data(api.post('/api/auth/forgot-password', { email })),
+  resetPassword: (payload) => data(api.post('/api/auth/reset-password', payload)),
 }
 
 export const profileApi = {
@@ -17,7 +19,8 @@ export const profileApi = {
 }
 
 export const catalogApi = {
-  products: (params) => data(api.get('/api/products', { params })),
+  products: (params) => data(api.get('/api/products', { params, paramsSerializer: { indexes: null } })),
+  classifications: (params) => data(api.get('/api/products/classifications', { params })),
   product: (id) => data(api.get(`/api/products/${id}`)),
   categories: () => data(api.get('/api/categories')),
 }
@@ -32,8 +35,27 @@ export const cartApi = {
 
 export const orderApi = {
   checkout: (payload) => data(api.post('/api/orders/checkout', payload)),
+  previewCoupon: (code) => data(api.post('/api/orders/coupon-preview', { code })),
   myOrders: () => data(api.get('/api/orders/my')),
   myOrder: (id) => data(api.get(`/api/orders/my/${id}`)),
+}
+
+export const couponApi = {
+  available: () => data(api.get('/api/coupons/available')),
+}
+
+export const notificationApi = {
+  list: () => data(api.get('/api/notifications')),
+  unreadCount: () => data(api.get('/api/notifications/unread-count')),
+  markRead: (id) => data(api.post(`/api/notifications/${id}/read`)),
+  markAllRead: () => data(api.post('/api/notifications/read-all')),
+}
+
+export const paymentApi = {
+  config: () => data(api.get('/api/payments/config')),
+  createVnpay: (orderId) => data(api.post('/api/payments/vnpay/create', { orderId })),
+  // query: chuoi ?vnp_... VNPay gan vao returnUrl, chuyen nguyen ve backend de kiem chu ky
+  vnpayReturn: (query) => data(api.get(`/api/payments/vnpay/return${query}`)),
 }
 
 export const adminApi = {
@@ -45,11 +67,28 @@ export const adminApi = {
   trackingClear: () => data(api.delete('/api/admin/tracking')),
 
   products: (params) => data(api.get('/api/admin/products', { params })),
+  productStats: () => data(api.get('/api/admin/products/stats')),
+  productClassifications: () => data(api.get('/api/admin/products/classifications')),
+  classificationOptions: () => data(api.get('/api/admin/classifications')),
+  createSubcategory: (payload) => data(api.post('/api/admin/classifications/subcategories', payload)),
+  createBrand: (payload) => data(api.post('/api/admin/classifications/brands', payload)),
+  assignSubcategoryBrands: (id, brandIds) => data(api.put(`/api/admin/classifications/subcategories/${id}/brands`, { brandIds })),
   product: (id) => data(api.get(`/api/admin/products/${id}`)),
   createProduct: (payload) => data(api.post('/api/admin/products', payload)),
   updateProduct: (id, payload) => data(api.put(`/api/admin/products/${id}`, payload)),
   setProductStatus: (id, status) => data(api.patch(`/api/admin/products/${id}/status`, { status })),
+  adjustProductStock: (id, payload) => data(api.patch(`/api/admin/products/${id}/stock`, payload)),
   deleteProduct: (id) => data(api.delete(`/api/admin/products/${id}`)),
+  uploadProductImage: (file) => {
+    const body = new FormData()
+    body.append('file', file)
+    return data(api.post('/api/admin/products/images', body, {
+      transformRequest: [(payload, headers) => {
+        delete headers['Content-Type']
+        return payload
+      }],
+    }))
+  },
 
   categories: (params) => data(api.get('/api/admin/categories', { params })),
   category: (id) => data(api.get(`/api/admin/categories/${id}`)),
@@ -59,13 +98,22 @@ export const adminApi = {
   deleteCategory: (id) => data(api.delete(`/api/admin/categories/${id}`)),
 
   users: (params) => data(api.get('/api/admin/users', { params })),
+  userStats: () => data(api.get('/api/admin/users/stats')),
   user: (id) => data(api.get(`/api/admin/users/${id}`)),
   updateUser: (id, payload) => data(api.put(`/api/admin/users/${id}`, payload)),
+  setUserStatus: (id, status) => data(api.patch(`/api/admin/users/${id}/status`, { status })),
   deleteUser: (id) => data(api.delete(`/api/admin/users/${id}`)),
 
   orders: (params) => data(api.get('/api/admin/orders', { params })),
+  orderStats: () => data(api.get('/api/admin/orders/stats')),
   order: (id) => data(api.get(`/api/admin/orders/${id}`)),
-  setOrderStatus: (id, orderStatus) => data(api.patch(`/api/admin/orders/${id}/status`, { orderStatus })),
+  setOrderStatus: (id, orderStatus, extra = {}) =>
+    data(api.patch(`/api/admin/orders/${id}/status`, { orderStatus, ...extra })),
   updateOrderItem: (orderId, itemId, quantity) =>
     data(api.patch(`/api/admin/orders/${orderId}/items/${itemId}`, { quantity })),
+
+  coupons: () => data(api.get('/api/admin/coupons')),
+  createCoupon: (payload) => data(api.post('/api/admin/coupons', payload)),
+  setCouponStatus: (id, active) => data(api.patch(`/api/admin/coupons/${id}/status`, { active })),
+  deleteCoupon: (id) => data(api.delete(`/api/admin/coupons/${id}`)),
 }

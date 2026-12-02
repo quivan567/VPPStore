@@ -4,9 +4,9 @@ import { ORDER_STATUS, PAYMENT_STATUS } from '../utils/constants'
 
 export function Spinner({ className = '', label }) {
   return (
-    <div className={`flex items-center justify-center gap-2 py-10 text-slate-500 ${className}`}>
-      <Loader2 className="animate-spin" size={20} />
-      {label && <span className="text-sm">{label}</span>}
+    <div role="status" className={`flex items-center justify-center gap-2 py-10 text-slate-500 ${className}`}>
+      <Loader2 className="motion-safe:animate-spin" size={20} aria-hidden="true" />
+      <span className={label ? 'text-sm' : 'sr-only'}>{label ?? 'Đang tải…'}</span>
     </div>
   )
 }
@@ -119,10 +119,10 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }) {
   const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
       <div
         ref={ref}
-        className={`relative flex max-h-[92vh] w-full ${widths[size]} flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl`}
+        className={`surface-enter relative flex max-h-[92dvh] w-full ${widths[size]} flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl`}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-800">{title}</h2>
@@ -150,7 +150,7 @@ export function ConfirmDialog({ open, title, message, confirmText = 'Xác nhận
             Hủy
           </button>
           <button type="button" className={danger ? 'btn-danger' : 'btn-primary'} onClick={onConfirm} disabled={loading}>
-            {loading && <Loader2 className="animate-spin" size={16} />}
+            {loading && <Loader2 className="motion-safe:animate-spin" size={16} aria-hidden="true" />}
             {confirmText}
           </button>
         </>
@@ -161,17 +161,17 @@ export function ConfirmDialog({ open, title, message, confirmText = 'Xác nhận
   )
 }
 
-export function Field({ label, error, required, children, hint }) {
+export function Field({ id, label, error, required, children, hint }) {
   return (
     <div>
       {label && (
-        <label className="label">
+        <label htmlFor={id} className="label">
           {label} {required && <span className="text-red-500">*</span>}
         </label>
       )}
       {children}
       {hint && !error && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p id={id ? `${id}-error` : undefined} className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   )
 }

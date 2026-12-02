@@ -46,6 +46,16 @@ public class MailService {
         return !username.isBlank();
     }
 
+    /** Gui link dat lai mat khau. false neu chua cau hinh mail hoac SMTP loi. */
+    public boolean sendResetLink(String to, String link) {
+        String body = """
+                <p>Bạn vừa yêu cầu đặt lại mật khẩu tại <b>%s</b>.</p>
+                <p><a href="%s" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Đặt lại mật khẩu</a></p>
+                <p>Liên kết hết hạn sau 30 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+                """.formatted(esc(shopName), esc(link));
+        return deliver(to, "Đặt lại mật khẩu " + shopName, body);
+    }
+
     /** Email chao mung sau khi dang ky. */
     public void sendWelcome(String to, String fullName) {
         String name = esc(fullName);
@@ -58,7 +68,7 @@ public class MailService {
         send(to, "Chào mừng bạn đến với " + shopName, body);
     }
 
-    /** Email xac nhan don hang (thanh toan COD). */
+    /** Email xac nhan don hang (COD hoac VNPay). */
     public void sendOrderConfirmation(OrderPlacedEvent e) {
         String body = """
                 <p>Xin chào <b>%s</b>,</p>
@@ -66,21 +76,27 @@ public class MailService {
                 <table style="border-collapse:collapse">
                   <tr><td style="padding:4px 16px 4px 0;color:#64748b">Mã đơn hàng</td><td><b>%s</b></td></tr>
                   <tr><td style="padding:4px 16px 4px 0;color:#64748b">Tổng thanh toán</td><td><b>%s</b></td></tr>
-                  <tr><td style="padding:4px 16px 4px 0;color:#64748b">Hình thức</td><td>Thanh toán khi nhận hàng (COD)</td></tr>
+                  <tr><td style="padding:4px 16px 4px 0;color:#64748b">Hình thức</td><td>%s</td></tr>
                 </table>
                 <p>Bạn có thể xem chi tiết và theo dõi trạng thái đơn tại mục <b>Tài khoản → Đơn hàng</b>.</p>
                 <p><a href="%s/account/orders" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">Xem đơn hàng</a></p>
-                """.formatted(esc(e.recipientName()), esc(shopName), esc(e.orderCode()), money(e.totalAmount()), esc(shopUrl));
+                """.formatted(esc(e.recipientName()), esc(shopName), esc(e.orderCode()), money(e.totalAmount()),
+                "VNPAY".equals(e.paymentMethod()) ? "Thanh toán online qua VNPay" : "Thanh toán khi nhận hàng (COD)",
+                esc(shopUrl));
         send(e.email(), "Xác nhận đơn hàng " + e.orderCode(), body);
     }
 
     private void send(String to, String subject, String htmlBody) {
+        deliver(to, subject, htmlBody);
+    }
+
+    private boolean deliver(String to, String subject, String htmlBody) {
         if (to == null || to.isBlank()) {
-            return;
+            return false;
         }
         if (!isConfigured()) {
             log.info("Chưa cấu hình mail (MAIL_USERNAME) - bỏ qua email \"{}\" gửi tới {}", subject, to);
-            return;
+            return false;
         }
         try {
             MimeMessage message = sender.createMimeMessage();
@@ -91,8 +107,10 @@ public class MailService {
             helper.setText(layout(htmlBody), true);
             sender.send(message);
             log.info("Đã gửi email \"{}\" tới {}", subject, to);
+            return true;
         } catch (Exception ex) {
             log.warn("Gửi email \"{}\" tới {} thất bại: {}", subject, to, ex.getMessage());
+            return false;
         }
     }
 

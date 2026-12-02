@@ -1,29 +1,47 @@
 # VPP Store – Website bán văn phòng phẩm trực tuyến
 
-Bài tập lớn Lập trình Web Java. React (Vite) + Spring Boot + Spring AI (Gemini, RAG) + MariaDB.
+React (Vite) + Spring Boot + Spring AI (Gemini, RAG) + MariaDB (nghiệp vụ) + PostgreSQL/pgvector (embedding chatbot).
 
-## Chạy nhanh
+## Yêu cầu
 
-**Yêu cầu:** JDK 21, Node.js 20+, **MariaDB đang chạy** (cổng 3306). Dự án chỉ dùng MariaDB.
+- JDK 21
+- Node.js 20+
+- MariaDB, cổng 3306
+- PostgreSQL 17, cổng 5432, đã cài extension pgvector (mục bên dưới)
+- `mysql` và `psql` có trong PATH
+
+## Cài đặt và chạy
 
 ```powershell
-# 0) Cấu hình: copy backend\.env.example thành backend\.env rồi điền DB_PASSWORD (mật khẩu root MariaDB).
-#    Tùy chọn: GEMINI_API_KEY (chatbot AI), MAIL_USERNAME + MAIL_PASSWORD (gửi email)
 cd backend
 copy .env.example .env
+```
 
-# 1) Tạo database + bảng + dữ liệu mẫu (PowerShell không dùng được "mysql < file", phải dùng "source")
-cd ..
-mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
-mysql -u root -p --default-character-set=utf8mb4 stationery -e "source database/seed.sql"
-# Muốn đưa dữ liệu về như ban đầu: chạy  mysql -u root -p -e "DROP DATABASE IF EXISTS stationery"  rồi chạy lại 2 lệnh trên.
-# Nếu "mysql" không có trong PATH, dùng đường dẫn đầy đủ tới mysql.exe / mariadb.exe trong thư mục bin của MariaDB.
+Mở `backend/.env` và điền mật khẩu hai database:
 
-# 2) Backend (cổng 8080)
+```
+DB_PASSWORD=mật_khẩu_MariaDB
+PG_PASSWORD=mật_khẩu_PostgreSQL
+```
+
+Tạo database và nạp bản dữ liệu demo của nhóm, đứng ở thư mục gốc dự án:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
+```
+
+Nếu MariaDB demo chạy ở cổng khác, thêm `-DbPort 3307` và đặt cùng cổng trong `DB_URL` của `backend/.env`.
+
+Chạy backend, cổng 8080. Nếu mở bằng IntelliJ thì Working directory phải là thư mục `backend`.
+
+```powershell
 cd backend
-.\mvnw.cmd spring-boot:run     # hoặc chạy BackendApplication trong IntelliJ (Working directory = thư mục backend)
+.\mvnw.cmd spring-boot:run
+```
 
-# 3) Frontend (cổng 5173) – gọi backend thật qua proxy /api
+Chạy frontend, cổng 5173:
+
+```powershell
 cd frontend
 npm install
 npm run dev
@@ -31,76 +49,68 @@ npm run dev
 
 Mở http://localhost:5173.
 
-> `mvnw test` cũng cần MariaDB đang chạy và đã nạp dữ liệu mẫu.
+Tài khoản demo:
 
-### Biết chức năng nào chưa làm xong
-Với backend đang chạy:
-```powershell
-node scripts/check-api.mjs
-```
-Script đăng nhập admin + khách rồi thử từng endpoint trong `docs/api-contract.md` (chỉ gửi dữ liệu không hợp lệ/id không tồn tại nên không làm hỏng dữ liệu).
-Kết quả `[OK]` đã có, `[THIEU]` chưa viết, `[LOI]` có nhưng trả 5xx hoặc sai phân quyền.
-Thêm `--strict` để script thoát mã 1 khi còn thiếu/lỗi.
-FE cũng báo `API chưa có ở backend: GET /api/...` (console/thông báo) khi gọi endpoint chưa được viết.
+- Admin: `admin@vpp.vn` / `Admin@123`
+- Khách: `an@gmail.com` / `Customer@123`
 
-- **Không có `GEMINI_API_KEY`**: app vẫn chạy, chatbox tự chuyển sang chế độ "tìm kiếm nhanh" (huy hiệu vàng). Có key: chế độ "AI" (huy hiệu xanh) – Gemini + RAG.
-- **Tài khoản demo** (nhập tay ở trang đăng nhập):
-  - Admin: `admin@vpp.vn` / `Admin@123`
-  - Khách: `an@gmail.com` / `Customer@123` (hoặc `binh@gmail.com`)
-- **Đổi tài khoản/URL MariaDB** (mặc định `root`, `jdbc:mariadb://localhost:3306/stationery`): đặt `DB_USERNAME`, `DB_PASSWORD`, `DB_URL` trong `backend/.env`.
-  `ddl-auto=update`: Hibernate tự thêm bảng/cột thiếu (vd. `tracking_events`) nhưng **không nạp dữ liệu mẫu**.
-- **Gửi email** (Gmail): bật xác minh 2 bước, tạo *App Password* tại https://myaccount.google.com/apppasswords rồi đặt `MAIL_USERNAME`, `MAIL_PASSWORD` trong `backend/.env`.
-  Chưa đặt thì app vẫn chạy bình thường, chỉ ghi log "Chưa cấu hình mail".
+### Dữ liệu demo của nhóm
 
-Mọi endpoint/JSON được quy định trong **[`docs/api-contract.md`](docs/api-contract.md)**. Ảnh sản phẩm là SVG tĩnh trong `frontend/public/products/`; ảnh trang chủ (Unsplash) lưu sẵn trong `frontend/public/images/` để demo không cần mạng.
+`database/seed-catalog-snapshot.sql` chứa danh mục, phân loại, nhãn hàng và sản phẩm. Ảnh sản phẩm đi cùng mã nguồn trong `frontend/public/products`. Khi khởi tạo, các bảng đơn hàng, trạng thái đơn và lượt dùng coupon bắt đầu trống.
 
-## Phân vai (đã làm / việc còn lại)
+Nếu import thủ công, chạy `database/schema.sql` rồi nạp các file sau vào database `stationery` theo thứ tự.
 
-| Phần | Trạng thái |
-|---|---|
-| FE toàn bộ: Guest/Customer/Admin, phân quyền route (403), giỏ, thanh toán, lịch sử đơn, CRUD admin | ✅ Xong (giao diện) |
-| Chatbox AI (Spring AI + Gemini + RAG + fallback) – `chatbot/` | ✅ Xong |
-| DB (6 bảng) + dữ liệu mẫu, entity/repository, API sản phẩm & loại công khai | ✅ Xong |
-| **Auth + Security**: đăng ký, đăng nhập/đăng xuất/me, `GET/PUT /api/users/me`, Spring Security (session cookie) + BCrypt + phân quyền `/api/admin/**`, `/api/orders/**`, `/api/users/me` | ✅ Xong |
-| **Dashboard admin** `GET /api/admin/dashboard` | ✅ Xong |
-| **Email** (`mail/`): chào mừng khi đăng ký (nghe `UserRegisteredEvent`) + xác nhận đơn hàng (nghe `OrderPlacedEvent`), gửi nền sau khi commit | ✅ Xong (đơn hàng: Checkout cần phát `OrderPlacedEvent`) |
-| **User Tracking** (`tracking/`): `POST /api/tracking` (công khai) + `GET /api/admin/tracking/summary\|events`, `POST .../demo`, `DELETE /api/admin/tracking`; trang **Admin → Hành vi người dùng** đọc dữ liệu từ DB | ✅ Xong |
-| **Giỏ hàng** HttpSession (`/api/cart/**`) | ⬜ Thành viên |
-| **Đặt hàng**: checkout `@Transactional`, lịch sử đơn (`/api/orders/**`), phát `OrderPlacedEvent` | ⬜ Thành viên |
-| **Admin API**: sản phẩm, loại, tài khoản, đơn hàng (`/api/admin/**`) và các điều kiện xóa | ⬜ Thành viên |
-| Gọi `ProductIndexer.reindexAsync()` sau khi thêm/sửa/xóa/ẩn sản phẩm (để chatbot cập nhật) | ⬜ Người làm Admin sản phẩm |
+1. `database/seed-catalog-snapshot.sql` nạp sản phẩm vào danh mục trống. File báo lỗi khi đã có danh mục hoặc nhãn hàng.
+2. `database/seed-demo-accounts.sql` nạp các tài khoản demo hiện có trong dự án và giữ nguyên tài khoản đã tồn tại.
+3. `database/seed-test-coupons.sql` nạp bốn mã coupon hiện có. Hạn dùng tính từ ngày tạo trên mỗi máy. Mã đã tồn tại giữ nguyên cài đặt và lượt dùng.
 
-Gợi ý cách chia còn lại: (1) Giỏ hàng + Checkout + đơn của tôi, (2) Admin sản phẩm/loại, (3) Admin đơn hàng, (4) Admin tài khoản.
-Mỗi người đối chiếu bảng endpoint tương ứng trong `docs/api-contract.md` và dùng `node scripts/check-api.mjs` để kiểm tra.
+## Cấu hình thêm trong `backend/.env`
 
-## Dành cho thành viên viết API còn lại (đã có sẵn)
+Không điền vẫn chạy được. Thiếu key thì chatbot tìm theo từ khóa, chỉ thanh toán COD, và không gửi email.
 
-- **Phân quyền đã cấu hình ở `config/SecurityConfig`**: `/api/admin/**` chỉ ADMIN; `/api/orders/**`, `/api/users/me` cần đăng nhập; còn lại công khai.
-  Chỉ cần tạo controller đúng đường dẫn là được bảo vệ, **không cần tự kiểm tra role**. 401/403 trả JSON `{message}`.
-- **Lấy người đang đăng nhập**: inject `auth/CurrentUser` → `currentUser.requireId()` hoặc `requireEntity()` (không bao giờ tin userId do client gửi).
-- **Trả lỗi**: `throw new ApiException(HttpStatus.CONFLICT, "Thông báo")` hoặc `ApiException.field(status, "tenTruong", "Thông báo")` → FE nhận `{message, errors}`.
-  Dữ liệu `@Valid @RequestBody` sai tự trả 400 đúng định dạng.
-- **DTO dùng chung** (`dto/`): `UserDto`, `OrderDto` (`OrderDto.from(order, withCustomer)` – gọi trong `@Transactional`, vì `open-in-view=false`).
-- **Repository dùng chung**: `OrderRepository` đã có vài truy vấn cho dashboard; được thêm phương thức mới, không sửa/xóa phương thức cũ.
-- **Email xác nhận đơn**: trong `@Transactional` của checkout, sau khi lưu đơn gọi
-  `events.publishEvent(new OrderPlacedEvent(order.getId(), order.getOrderCode(), user.getEmail(), order.getRecipientName(), order.getTotalAmount()))`
-  (`ApplicationEventPublisher`). `MailListener` sẽ gửi mail sau khi commit; gửi lỗi không làm hỏng đơn hàng.
-- Tài khoản demo: `admin@vpp.vn / Admin@123`, `an@gmail.com / Customer@123`.
-
-## Cấu trúc
+**Chatbot AI.** Lấy key tại https://aistudio.google.com/apikey
 
 ```
-backend/   Spring Boot (entity, repository, dto, auth, admin/dashboard, catalog, chatbot, mail, tracking, config)
-frontend/  React + Vite + Tailwind (pages/customer, pages/admin, features/chatbot)
-database/  schema.sql (tạo DB + 6 bảng), seed.sql (dữ liệu mẫu)
-scripts/   check-api.mjs (liệt kê endpoint đã có / còn thiếu)
-docs/      api-contract.md (hợp đồng API)
+GEMINI_API_KEY=your-gemini-api-key
 ```
 
-## Chatbox AI hoạt động thế nào (để thuyết trình)
+**Email** (Gmail). Bật xác minh 2 bước, tạo mật khẩu ứng dụng tại https://myaccount.google.com/apppasswords. Dán 16 ký tự, bỏ dấu cách.
 
-1. Khi khởi động, `ProductIndexer` biến mỗi sản phẩm đang bán thành một `Document` → embedding (Gemini `gemini-embedding-001`) → `SimpleVectorStore` (lưu file `backend/data/vector-store.json`).
-2. Người dùng hỏi → **Retrieval**: tìm top-K sản phẩm gần nghĩa nhất (`similaritySearch`).
-3. **Augmentation**: ghép danh sách sản phẩm (tên, giá, tồn kho, mô tả) + lịch sử hội thoại vào prompt hệ thống.
-4. **Generation**: Gemini (`gemini-3.5-flash`, đổi bằng `GEMINI_CHAT_MODEL`) trả lời tiếng Việt, chỉ dùng dữ liệu cửa hàng, kèm dòng `IDS:`; backend kiểm tra ID rồi trả về thẻ sản phẩm (xem / thêm vào giỏ ngay trong chat).
-5. Nếu thiếu key hoặc Gemini lỗi → tự động fallback tìm kiếm từ khóa (không phân biệt dấu, hiểu "dưới 30k"); nếu backend tắt → FE tìm cục bộ.
+```
+MAIL_USERNAME=your-account@gmail.com
+MAIL_PASSWORD=app-password-16-ky-tu
+MAIL_FROM=your-account@gmail.com
+APP_SHOP_URL=http://localhost:5173
+```
+
+**VNPay sandbox.** Đăng ký tại https://sandbox.vnpayment.vn/devreg/. Điền mã trong email VNPay gửi về, rồi khởi động lại backend.
+
+```
+VNPAY_TMN_CODE=mã_website
+VNPAY_HASH_SECRET=chuỗi_bí_mật
+VNPAY_RETURN_URL=http://localhost:5173/payment/vnpay-return
+```
+
+Thẻ thử, ngân hàng NCB: số `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, OTP `123456`. Không cần app quét mã. Trên `localhost`, VNPay không gọi được IPN. Trang kết quả thanh toán vẫn cập nhật đơn.
+
+## Kiểm tra
+
+- Swagger: http://localhost:8080/swagger-ui.html
+- Postman: import `docs/postman/VPP-Store.postman_collection.json` và `docs/postman/VPP-Store.postman_environment.json`
+- Test không cần database: trong thư mục `backend` chạy `.\mvnw.cmd test`
+- Test khởi động cả ứng dụng, cần MariaDB và PostgreSQL đang chạy: `.\mvnw.cmd test -Dgroups=integration`
+
+## Lỗi thường gặp khi cài
+
+Máy cài cả MySQL và MariaDB thì MySQL có thể chiếm cổng 3306. App nối đúng cổng ghi trong `DB_URL` của `backend/.env`. Lỗi SQL gần `if exists` khi khởi động nghĩa là đang nối nhầm MySQL. Đổi sang cổng MariaDB, ví dụ `jdbc:mariadb://localhost:3307/stationery`. `SELECT VERSION();` phải có chữ MariaDB.
+
+## Cài pgvector trên Windows
+
+Bộ cài PostgreSQL không kèm pgvector. Làm một lần, đúng bản PostgreSQL 17.
+
+1. Tải pgvector 0.8.6 cho PostgreSQL 17 tại https://github.com/andreiramani/pgvector_pgsql_windows/releases (release `0.8.6_17`).
+2. Giải nén. Copy `vector.dll` vào thư mục `lib` của PostgreSQL. Copy `vector.control` và các file `vector*.sql` vào `share\extension`. Thư mục cài thường là `C:\Program Files\PostgreSQL\17`. Máy demo của nhóm là `D:\postgre`.
+3. Mở PowerShell với quyền Administrator rồi chạy `Restart-Service postgresql-x64-17`.
+4. Chạy `scripts\init-db.ps1`. Script tạo database `stationery_vector` và bật extension `vector`.
+
+Nếu script dừng ở `pgvector-extensions.sql` thì extension chưa được copy đúng chỗ hoặc service chưa restart. Cài lại rồi chạy script lần nữa.

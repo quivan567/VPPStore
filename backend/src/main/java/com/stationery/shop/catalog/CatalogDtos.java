@@ -5,6 +5,7 @@ import com.stationery.shop.entity.Product;
 import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Function;
 
@@ -15,18 +16,29 @@ public final class CatalogDtos {
     }
 
     public record ProductDto(Long id, String name, String description, BigDecimal price, int quantity,
-                             String imageUrl, boolean status, Long categoryId, String categoryName) {
+                             String imageUrl, boolean status, Long categoryId, String categoryName,
+                             LocalDateTime createdAt, LocalDateTime updatedAt, String brand, String productType,
+                             BigDecimal originalPrice, Long subcategoryId, Long brandId) {
 
         public static ProductDto from(Product p) {
             return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getPrice(), p.getQuantity(),
-                    p.getImageUrl(), p.isStatus(), p.getCategory().getId(), p.getCategory().getName());
+                    p.getImageUrl(), p.isStatus(), p.getCategory().getId(), p.getCategory().getName(),
+                    p.getCreatedAt(), p.getUpdatedAt(), p.getBrand(), p.getProductType(), p.getOriginalPrice(),
+                    p.getSubcategory() == null ? null : p.getSubcategory().getId(),
+                    p.getBrandRef() == null ? null : p.getBrandRef().getId());
         }
     }
 
-    public record CategoryDto(Long id, String name, String description, boolean status) {
+    public record ClassificationDto(Long categoryId, String brand, String productType) {}
+
+    public record CategoryDto(Long id, String name, String description, boolean status, Long productCount) {
 
         public static CategoryDto from(Category c) {
-            return new CategoryDto(c.getId(), c.getName(), c.getDescription(), c.isStatus());
+            return from(c, null);
+        }
+
+        public static CategoryDto from(Category c, Long productCount) {
+            return new CategoryDto(c.getId(), c.getName(), c.getDescription(), c.isStatus(), productCount);
         }
     }
 

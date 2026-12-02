@@ -6,12 +6,14 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", indexes = @Index(name = "idx_orders_payment_expiry",
+        columnList = "payment_method, payment_status, order_status, payment_deadline"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -43,10 +45,19 @@ public class Order {
     @Column(name = "order_date", nullable = false)
     private LocalDateTime orderDate = LocalDateTime.now();
 
+    @Column(name = "payment_deadline", columnDefinition = "datetime(6)")
+    private Instant paymentDeadline;
+
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 0)
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
-    /** Chi ho tro COD. */
+    @Column(name = "discount_amount", nullable = false, precision = 12, scale = 0)
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "coupon_code", length = 30)
+    private String couponCode;
+
+    /** COD | VNPAY (xem PaymentMethod). */
     @Column(name = "payment_method", nullable = false, length = 20)
     private String paymentMethod = "COD";
 

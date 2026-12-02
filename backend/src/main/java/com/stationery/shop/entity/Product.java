@@ -23,14 +23,31 @@ public class Product {
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "subcategory_id")
+    private Subcategory subcategory;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "brand_id")
+    private Brand brandRef;
+
     @Column(nullable = false, length = 200)
     private String name;
+
+    @Column(length = 80)
+    private String brand;
+
+    @Column(name = "product_type", length = 80)
+    private String productType;
 
     @Column(length = 2000)
     private String description;
 
     @Column(nullable = false, precision = 12, scale = 0)
     private BigDecimal price;
+
+    @Column(name = "original_price", precision = 12, scale = 0)
+    private BigDecimal originalPrice;
 
     /** Ton kho. */
     @Column(nullable = false)

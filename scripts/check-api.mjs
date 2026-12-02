@@ -79,7 +79,17 @@ const groups = [
     [anon, 'GET', '/api/admin/dashboard', undefined, 401, 'chua dang nhap'],
     [customer, 'GET', '/api/admin/dashboard', undefined, 403, 'khach vao khu admin'],
     [anon, 'GET', '/api/orders/my', undefined, 401, 'chua dang nhap'],
+    [anon, 'GET', '/api/notifications', undefined, 401, 'chua dang nhap'],
     [admin, 'GET', '/api/admin/dashboard', undefined, 200, 'admin'],
+  ]],
+  ['Phan A - Thong bao khach', [
+    [customer, 'GET', '/api/notifications'],
+    [customer, 'GET', '/api/notifications/unread-count'],
+    [customer, 'POST', '/api/notifications/read-all'],
+  ]],
+  ['Phan A - Ma giam gia khach', [
+    [anon, 'GET', '/api/coupons/available', undefined, 401, 'chua dang nhap'],
+    [customer, 'GET', '/api/coupons/available'],
   ]],
   ['Phan A - Gio hang', [
     [customer, 'DELETE', '/api/cart'],
@@ -132,7 +142,7 @@ const groups = [
 async function login(client, account, label) {
   const r = await client.call('POST', '/api/auth/login', account)
   if (r.status !== 200) {
-    console.error(red(`Khong dang nhap duoc ${label} (${account.email}) - HTTP ${r.status}. Da nap database/seed.sql chua?`))
+    console.error(red(`Khong dang nhap duoc ${label} (${account.email}) - HTTP ${r.status}. Da nap database/seed-demo-accounts.sql chua?`))
     process.exit(2)
   }
 }

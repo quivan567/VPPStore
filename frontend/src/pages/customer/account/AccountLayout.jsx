@@ -20,7 +20,7 @@ export default function AccountLayout() {
 
   return (
     <div className="grid gap-6 md:grid-cols-[250px_1fr]">
-      <aside className="md:sticky md:top-36 md:self-start">
+      <aside className="md:sticky md:top-[var(--store-header-clearance)] md:self-start">
         <div className="card p-3">
           <div className="mb-2 flex items-center gap-3 border-b border-slate-100 px-2 pb-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-paper text-lg font-bold text-ink">

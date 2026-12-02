@@ -1,36 +1,35 @@
-import { Check, XCircle } from 'lucide-react'
-import { ORDER_STATUS, ORDER_STEPS } from '../utils/constants'
+import { Check, ClipboardCheck, CreditCard, Package, Truck } from 'lucide-react'
 
-/** Thanh theo doi trang thai don hang (Cho xac nhan -> Da xac nhan -> Dang giao -> Hoan thanh). */
-export default function OrderTracker({ status }) {
-  if (status === 'CANCELLED') {
-    return (
-      <div className="flex items-center gap-3 rounded-xl bg-red-50 p-4 text-red-700">
-        <XCircle size={26} />
-        <div>
-          <p className="text-sm font-semibold">Đơn hàng đã bị hủy</p>
-          <p className="text-xs">Nếu cần hỗ trợ, vui lòng liên hệ cửa hàng.</p>
-        </div>
-      </div>
-    )
-  }
-  const current = ORDER_STEPS.indexOf(status)
+const STEPS = [
+  { stage: 'PENDING', label: 'Xác nhận', icon: ClipboardCheck },
+  { stage: 'CONFIRMED', label: 'Chuẩn bị', icon: Package },
+  { stage: 'SHIPPING', label: 'Đang giao', icon: Truck },
+  { stage: 'COMPLETED', label: 'Hoàn thành', icon: Check },
+]
+
+export default function OrderTracker({ stage }) {
+  const awaitingPayment = stage === 'WAITING_PAYMENT'
+  const current = STEPS.findIndex((step) => step.stage === (awaitingPayment ? 'PENDING' : stage))
+  if (current < 0) return null
+
   return (
-    <ol className="flex items-start" aria-label="Tiến trình đơn hàng">
-      {ORDER_STEPS.map((step, i) => {
-        const done = i < current || status === 'COMPLETED'
-        const active = i === current && status !== 'COMPLETED'
+    <ol className="mt-4 grid grid-cols-4 rounded-xl bg-slate-50 px-2 py-4 sm:px-4" aria-label="Các bước xử lý đơn">
+      {STEPS.map((step, index) => {
+        const active = index === current
+        const done = index < current || stage === 'COMPLETED'
+        const paymentStep = awaitingPayment && index === 0
+        const Icon = paymentStep ? CreditCard : step.icon
+
         return (
-          <li key={step} className="relative flex flex-1 flex-col items-center text-center">
-            {i > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${i <= current ? 'bg-ink' : 'bg-slate-200'}`} aria-hidden />}
-            <span
-              className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white ${
-                done ? 'bg-ink text-white' : active ? 'bg-paper text-ink ring-ink/20' : 'bg-slate-200 text-slate-500'
-              }`}
-            >
-              {done ? <Check size={16} /> : i + 1}
+          <li key={step.stage} aria-current={active ? 'step' : undefined} className="relative flex min-w-0 flex-col items-center text-center">
+            {index > 0 && <span className={`absolute right-1/2 top-[1.125rem] h-px w-full ${index <= current ? 'bg-blue-400' : 'bg-slate-300'}`} aria-hidden="true" />}
+            <span className={`relative grid size-9 shrink-0 place-items-center rounded-xl ring-4 ring-slate-50 ${done || active ? 'bg-ink text-white' : 'border border-slate-200 bg-white text-slate-500'}`}>
+              <Icon size={16} aria-hidden="true" />
             </span>
-            <span className={`mt-2 text-xs ${done || active ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>{ORDER_STATUS[step].label}</span>
+            <span className={`mt-2 px-0.5 text-xs ${done || active ? 'font-semibold text-ink' : 'text-slate-600'}`}>
+              {paymentStep ? 'Thanh toán' : step.label}
+              {done && !active && <span className="sr-only">, đã hoàn tất</span>}
+            </span>
           </li>
         )
       })}
