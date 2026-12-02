@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Loader2, TicketPercent } from 'lucide-react'
+import { Check, Loader2, TicketPercent } from 'lucide-react'
 import { couponApi } from '../api'
 import { errorMessage } from '../api/client'
 import { Modal, EmptyState, ErrorState } from './ui'
@@ -21,7 +21,7 @@ function StatusBadge({ status }) {
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${m.className}`}>{m.label}</span>
 }
 
-export default function CouponPickerModal({ open, onClose, onSelect, applyingCode }) {
+export default function CouponPickerModal({ open, onClose, onSelect, applying, applyingCode, selectedCode, applyError }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -49,8 +49,11 @@ export default function CouponPickerModal({ open, onClose, onSelect, applyingCod
     }
   }, [open, reloadKey])
 
+  const orderedItems = [...items].sort((a, b) => Number(b.status === 'AVAILABLE') - Number(a.status === 'AVAILABLE'))
+
   return (
     <Modal open={open} onClose={onClose} title="Chọn mã giảm giá" size="md">
+      {applyError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{applyError}</p>}
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
           <Loader2 className="animate-spin" size={18} /> Đang tải mã giảm giá...
@@ -65,41 +68,47 @@ export default function CouponPickerModal({ open, onClose, onSelect, applyingCod
         />
       ) : (
         <ul className="space-y-3">
-          {items.map((c) => {
+          {orderedItems.map((c) => {
             const canUse = c.status === 'AVAILABLE'
             const busy = applyingCode === c.code
+            const selected = canUse && selectedCode === c.code
             return (
               <li
                 key={c.id}
-                className={`rounded-xl border p-4 ${canUse ? 'border-ink/20 bg-paper/60' : 'border-slate-200 bg-slate-50/80'}`}
+                className={`overflow-hidden rounded-xl border ${canUse ? 'border-ink/20 bg-white' : 'border-slate-200 bg-slate-50'}`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-base font-bold tracking-wide text-ink">{c.code}</p>
-                    <p className="mt-0.5 text-sm font-semibold text-slate-800">{valueLabel(c)}</p>
+                <div className={`flex items-start gap-3 px-4 py-3 ${canUse ? 'bg-linear-to-r from-blue-50 to-white' : ''}`}>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-ink shadow-sm">
+                    <TicketPercent size={20} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-lg leading-tight font-bold text-ink">{valueLabel(c)}</p>
+                    <p className="mt-0.5 wrap-break-word font-mono text-xs font-semibold text-slate-600">{c.code}</p>
                   </div>
-                  <StatusBadge status={c.status} />
+                  {selected ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Đang dùng</span> : <StatusBadge status={c.status} />}
                 </div>
-                <ul className="mt-2 space-y-0.5 text-xs text-slate-500">
-                  {c.minOrder > 0 && <li>Đơn tối thiểu: {formatMoney(c.minOrder)}</li>}
-                  {c.expiresAt && <li>Hết hạn: {formatDateTime(c.expiresAt)}</li>}
-                  {c.usageLimit != null && <li>Giới hạn: {c.usageLimit} lượt toàn hệ thống</li>}
-                  {c.discountPreview != null && canUse && (
-                    <li className="font-medium text-emerald-700">Ước tính giảm: {formatMoney(c.discountPreview)}</li>
+                <div className="flex flex-wrap items-end justify-between gap-3 border-t border-dashed border-slate-200 px-4 py-3">
+                  <ul className="space-y-1 text-xs text-slate-600">
+                    {c.minOrder > 0 && <li>Đơn tối thiểu: {formatMoney(c.minOrder)}</li>}
+                    {c.expiresAt && <li>Hết hạn: {formatDateTime(c.expiresAt)}</li>}
+                    {c.usageLimit != null && <li>Giới hạn: {c.usageLimit} lượt toàn hệ thống</li>}
+                    {c.discountPreview != null && canUse && (
+                      <li className="font-medium text-emerald-700">Ước tính giảm: {formatMoney(c.discountPreview)}</li>
+                    )}
+                    {c.reason && <li className="text-amber-700">{c.reason}</li>}
+                  </ul>
+                  {canUse && !selected && (
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm ml-auto"
+                      disabled={applying}
+                      onClick={() => onSelect(c.code)}
+                    >
+                      {busy ? <Loader2 className="animate-spin" size={16} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}
+                      {busy ? 'Đang áp dụng…' : 'Áp dụng'}
+                    </button>
                   )}
-                  {c.reason && <li className="text-amber-700">{c.reason}</li>}
-                </ul>
-                {canUse && (
-                  <button
-                    type="button"
-                    className="btn-primary mt-3 w-full sm:w-auto"
-                    disabled={!!applyingCode}
-                    onClick={() => onSelect(c.code)}
-                  >
-                    {busy && <Loader2 className="animate-spin" size={16} />}
-                    Sử dụng ngay
-                  </button>
-                )}
+                </div>
               </li>
             )
           })}

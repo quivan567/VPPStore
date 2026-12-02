@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Eye, EyeOff, Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { adminApi } from '../../api'
@@ -105,12 +106,15 @@ export default function CategoriesPage() {
   return (
     <div>
       <PageHeader
-        title="Quản lý loại sản phẩm"
-        subtitle="Xem, tìm kiếm, thêm mới, cập nhật, ẩn hoặc xóa loại sản phẩm"
+        title="Quản lý danh mục"
+        subtitle="Quản lý các danh mục chính của cửa hàng"
         actions={
-          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}>
-            <Plus size={17} /> Thêm loại sản phẩm
-          </button>
+          <>
+            <Link to="/admin/categories/classifications" className="btn-secondary">Danh mục con &amp; nhãn hàng</Link>
+            <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}>
+              <Plus size={17} /> Thêm danh mục chính
+            </button>
+          </>
         }
       />
 
@@ -183,7 +187,7 @@ export default function CategoriesPage() {
       <ConfirmDialog
         open={!!deleting}
         title="Xóa loại sản phẩm"
-        message={`Bạn có chắc muốn xóa loại "${deleting?.name}"? Chỉ xóa được khi loại chưa có sản phẩm nào, nếu không hãy chọn "Ẩn".`}
+        message={`Bạn có chắc muốn xóa danh mục "${deleting?.name}"? Danh mục cần trống cả sản phẩm và danh mục con.`}
         confirmText="Xóa"
         danger
         loading={deleteBusy}

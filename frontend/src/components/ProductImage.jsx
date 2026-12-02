@@ -10,14 +10,21 @@ const GRADIENTS = [
 ]
 
 /** Anh san pham; neu khong co anh / loi tai anh thi hien khoi mau + bieu tuong theo loai. */
-export default function ProductImage({ product, className = '', emojiSize = 'text-5xl' }) {
+export default function ProductImage({
+  product,
+  className = '',
+  emojiSize = 'text-5xl',
+  fit = 'cover',
+  decorative = false,
+  onImageError,
+}) {
   const [failedSources, setFailedSources] = useState([])
   const original = product?.imageUrl
   // Các giỏ hàng và danh mục demo cũ có thể còn lưu đường dẫn ảnh SVG.
-  const photo = /^\/products\/p(?:0[1-9]|[12]\d|3[0-2])\.svg$/.test(original)
+  const source = /^\/products\/p(?:0[1-9]|[12]\d|3[0-2])\.svg$/.test(original)
     ? original.replace(/\.svg$/, '.jpg')
-    : null
-  const image = [photo, original].find((source) => source && !failedSources.includes(source))
+    : original
+  const image = source && !failedSources.includes(source) ? source : null
   const gradient = GRADIENTS[(product?.categoryId ?? 0) % GRADIENTS.length]
 
   return (
@@ -25,12 +32,15 @@ export default function ProductImage({ product, className = '', emojiSize = 'tex
       {image ? (
         <img
           src={image}
-          alt={product.name}
+          alt={decorative ? '' : product.name}
           loading="lazy"
-          onError={() => setFailedSources((sources) => [...sources, image])}
-          className="h-full w-full object-cover"
+          onError={() => {
+            setFailedSources((sources) => [...sources, image])
+            onImageError?.()
+          }}
+          className={`block h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
         />
-      ) : (
+      ) : !decorative && (
         <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${gradient}`}>
           <span className={emojiSize} role="img" aria-label={product?.categoryName ?? 'Sản phẩm'}>
             {CATEGORY_EMOJI[product?.categoryName] ?? '🛍️'}

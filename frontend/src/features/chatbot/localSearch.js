@@ -30,7 +30,7 @@ export async function localAnswer(message) {
       products: [],
     }
   }
-  const page = await catalogApi.products({ size: 60 })
+  const page = await catalogApi.products({ size: 60, inStock: true })
   const all = page.content ?? []
   const max = parsePrice(MAX_RE, norm)
   const min = parsePrice(MIN_RE, norm)
@@ -40,7 +40,7 @@ export async function localAnswer(message) {
   const hasWord = (text, w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(text)
 
   const ranked = all
-    .filter((p) => (max == null || p.price <= max) && (min == null || p.price >= min))
+    .filter((p) => p.quantity > 0 && (max == null || p.price <= max) && (min == null || p.price >= min))
     .map((p) => {
       const name = normalizeText(p.name)
       const cat = normalizeText(p.categoryName)

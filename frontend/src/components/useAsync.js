@@ -9,17 +9,24 @@ export function useAsync(fn, deps = []) {
   const [state, setState] = useState({ data: null, loading: true, error: null })
   const seq = useRef(0)
 
-  const run = useCallback(() => {
+  const run = useCallback(async (options) => {
     const id = ++seq.current
-    setState((s) => ({ ...s, loading: true, error: null }))
-    fn()
-      .then((data) => id === seq.current && setState({ data, loading: false, error: null }))
-      .catch((e) => id === seq.current && setState((s) => ({ ...s, loading: false, error: errorMessage(e) })))
+    const quiet = options?.quiet === true
+    if (!quiet) setState((s) => ({ ...s, loading: true, error: null }))
+    try {
+      const data = await fn()
+      if (id === seq.current) setState({ data, loading: false, error: null })
+    } catch (e) {
+      if (id === seq.current) setState((s) => ({
+        ...s, loading: false, error: quiet && s.data !== null ? s.error : errorMessage(e),
+      }))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 
   useEffect(() => {
     run()
+    return () => { seq.current++ }
   }, [run])
 
   const setData = useCallback((updater) => setState((s) => ({ ...s, data: typeof updater === 'function' ? updater(s.data) : updater })), [])

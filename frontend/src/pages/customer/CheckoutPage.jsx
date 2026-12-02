@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Banknote, CreditCard, Loader2, TicketPercent, X } from 'lucide-react'
+import { Banknote, Check, ChevronRight, Loader2, TicketPercent, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { orderApi, paymentApi } from '../../api'
 import CouponPickerModal from '../../components/CouponPickerModal'
@@ -9,13 +9,14 @@ import { errorMessage, fieldErrors } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import ProductImage from '../../components/ProductImage'
-import { Field, PageHeader, Spinner } from '../../components/ui'
+import { ErrorState, Field, PageHeader, Spinner } from '../../components/ui'
+import { useAsync } from '../../components/useAsync'
 import { formatMoney, PHONE_RE } from '../../utils/format'
 import { trackEvent } from '../../utils/tracking'
 
 export default function CheckoutPage() {
   const { user } = useAuth()
-  const { cart, loading, refresh } = useCart()
+  const { cart, loading, loadError, refresh } = useCart()
   const navigate = useNavigate()
   const [form, setForm] = useState({
     recipientName: user?.fullName ?? '',
@@ -25,23 +26,19 @@ export default function CheckoutPage() {
   })
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
   const [done, setDone] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('COD')
-  const [vnpayEnabled, setVnpayEnabled] = useState(false)
+  const paymentConfig = useAsync(() => paymentApi.config(), [])
+  const vnpayEnabled = Boolean(paymentConfig.data?.vnpayEnabled)
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState(null)
   const [applyingCoupon, setApplyingCoupon] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [applyingCode, setApplyingCode] = useState(null)
 
-  useEffect(() => {
-    paymentApi
-      .config()
-      .then((c) => setVnpayEnabled(!!c.vnpayEnabled))
-      .catch(() => setVnpayEnabled(false))
-  }, [])
-
-  if (loading) return <Spinner className="py-24" />
+  if (loading) return <Spinner className="py-24" label="Đang chuẩn bị thanh toán…" />
+  if (loadError && !done) return <ErrorState message={loadError} onRetry={() => refresh()} />
   // Gio hang trong (va chua vua dat hang xong) -> ve gio hang
   if (cart.items.length === 0 && !done) return <Navigate to="/cart" replace />
 
@@ -61,7 +58,8 @@ export default function CheckoutPage() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!validate()) return
+    if (submitLock.current || done || applyingCoupon || !validate()) return
+    submitLock.current = true
     setSubmitting(true)
     try {
       const order = await orderApi.checkout({
@@ -74,14 +72,12 @@ export default function CheckoutPage() {
       })
       trackEvent('purchase', { orderId: order.id, total: order.totalAmount, paymentMethod })
       setDone(true)
-      await refresh() // backend da xoa gio hang
+      void refresh({ quiet: true })
       if (paymentMethod === 'VNPAY') {
         try {
-          toast.loading('Đang chuyển sang cổng VNPay...')
           await redirectToVnpay(order.id)
         } catch (err) {
           // Don da tao: dua khach toi chi tiet don de bam "Thanh toan lai"
-          toast.dismiss()
           toast.error(errorMessage(err))
           navigate(`/account/orders/${order.id}`, { replace: true })
         }
@@ -90,9 +86,10 @@ export default function CheckoutPage() {
       toast.success('Đặt hàng thành công!')
       navigate(`/order-success/${order.id}`, { replace: true, state: { order } })
     } catch (err) {
+      submitLock.current = false
       setErrors(fieldErrors(err))
       toast.error(errorMessage(err))
-      refresh()
+      void refresh({ quiet: true })
     } finally {
       setSubmitting(false)
     }
@@ -100,7 +97,7 @@ export default function CheckoutPage() {
 
   const applyCouponCode = async (rawCode, { fromPicker = false } = {}) => {
     const code = rawCode.trim()
-    if (!code) return
+    if (!code || applyingCoupon || submitting) return
     setApplyingCoupon(true)
     if (fromPicker) setApplyingCode(code)
     setErrors((er) => ({ ...er, couponCode: undefined }))
@@ -111,9 +108,7 @@ export default function CheckoutPage() {
       toast.success(`Đã áp dụng mã ${quote.code}`)
       if (fromPicker) setPickerOpen(false)
     } catch (err) {
-      setCoupon(null)
       setErrors((er) => ({ ...er, couponCode: errorMessage(err) }))
-      toast.error(errorMessage(err))
     } finally {
       setApplyingCoupon(false)
       setApplyingCode(null)
@@ -133,7 +128,7 @@ export default function CheckoutPage() {
   return (
     <div>
       <PageHeader title="Thanh toán" subtitle="Kiểm tra thông tin nhận hàng và xác nhận đặt hàng" />
-      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_380px]" noValidate>
+      <form onSubmit={submit} aria-busy={submitting || done} className="grid gap-6 lg:grid-cols-[1fr_380px]" noValidate>
         <div className="space-y-6">
           <section className="card p-5">
             <h2 className="mb-4 text-base font-semibold text-slate-800">Thông tin nhận hàng</h2>
@@ -173,20 +168,25 @@ export default function CheckoutPage() {
                 selected={paymentMethod}
                 onSelect={setPaymentMethod}
                 disabled={!vnpayEnabled}
-                icon={<CreditCard size={20} />}
+                logo="/payment/payment.png"
                 title="Thanh toán online qua VNPay"
                 desc={
-                  vnpayEnabled
-                    ? 'Thẻ ATM nội địa, Internet Banking, QR, thẻ quốc tế. Bạn sẽ được chuyển sang cổng VNPay (môi trường sandbox).'
-                    : 'Cửa hàng chưa cấu hình VNPay.'
+                  paymentConfig.loading ? 'Đang kiểm tra khả dụng…'
+                    : vnpayEnabled ? 'Thẻ ATM nội địa, Internet Banking, QR và thẻ quốc tế. Bạn sẽ được chuyển sang cổng VNPay để thanh toán.'
+                      : 'Thanh toán qua VNPay hiện chưa khả dụng.'
                 }
               />
             </div>
+            {paymentConfig.error && (
+              <button type="button" className="btn-ghost btn-sm mt-2" onClick={() => paymentConfig.reload()}>
+                Kiểm tra lại VNPay
+              </button>
+            )}
             {errors.paymentMethod && <p className="mt-2 text-xs text-red-600">{errors.paymentMethod}</p>}
           </section>
         </div>
 
-        <aside className="lg:sticky lg:top-36 lg:self-start">
+        <aside className="lg:sticky lg:top-[var(--store-header-clearance)] lg:self-start">
           <div className="card p-5">
             <h2 className="mb-4 text-base font-semibold text-slate-800">Đơn hàng ({cart.totalQuantity} sản phẩm)</h2>
             <ul className="max-h-72 space-y-3 overflow-y-auto pr-1">
@@ -203,43 +203,61 @@ export default function CheckoutPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-medium text-slate-700">Mã giảm giá</p>
+            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+              <div className="space-y-2 rounded-xl border border-blue-100 bg-linear-to-br from-blue-50 to-white p-3">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:underline"
-                  onClick={() => setPickerOpen(true)}
-                >
-                  <TicketPercent size={16} /> Chọn mã giảm giá
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  className={`input ${errors.couponCode ? 'input-error' : ''}`}
-                  value={couponInput}
-                  onChange={(e) => {
-                    setCouponInput(e.target.value.toUpperCase())
-                    setCoupon(null)
+                  className="flex min-h-10 w-full items-center gap-2.5 rounded-lg text-left text-sm font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-ink"
+                  aria-haspopup="dialog"
+                  disabled={submitting}
+                  onClick={() => {
+                    setErrors((previous) => ({ ...previous, couponCode: undefined }))
+                    setPickerOpen(true)
                   }}
-                  placeholder="Nhập mã thủ công"
-                  maxLength={30}
-                />
-                <button type="button" className="btn-secondary shrink-0" onClick={applyCoupon} disabled={applyingCoupon || !couponInput.trim()}>
-                  {applyingCoupon && !applyingCode ? <Loader2 className="animate-spin" size={16} /> : 'Áp dụng'}
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-ink shadow-sm"><TicketPercent size={18} aria-hidden="true" /></span>
+                  <span className="flex-1">{coupon ? 'Đổi mã giảm giá' : 'Chọn mã giảm giá'}</span>
+                  <ChevronRight size={17} aria-hidden="true" />
                 </button>
-              </div>
-              {errors.couponCode && <p className="text-xs text-red-600">{errors.couponCode}</p>}
-              {coupon && (
-                <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                  <span>
-                    Đang dùng <strong className="font-mono">{coupon.code}</strong>
-                  </span>
-                  <button type="button" className="inline-flex items-center gap-1 text-xs font-medium hover:underline" onClick={clearCoupon}>
-                    <X size={14} /> Bỏ mã
+                <div className="flex gap-2">
+                  <input
+                    className={`input min-w-0 ${errors.couponCode ? 'input-error' : ''}`}
+                    aria-label="Nhập mã giảm giá"
+                    aria-invalid={!!errors.couponCode}
+                    aria-describedby={errors.couponCode ? 'checkout-coupon-error' : undefined}
+                    value={couponInput}
+                    disabled={applyingCoupon || submitting}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase())
+                      setCoupon(null)
+                      setErrors((previous) => ({ ...previous, couponCode: undefined }))
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        applyCoupon()
+                      }
+                    }}
+                    placeholder="Nhập mã thủ công"
+                    maxLength={30}
+                  />
+                  <button type="button" className="btn-secondary shrink-0" onClick={applyCoupon} disabled={applyingCoupon || submitting || !couponInput.trim()}>
+                    {applyingCoupon && !applyingCode ? <Loader2 className="motion-safe:animate-spin" size={16} aria-label="Đang áp dụng mã" /> : 'Áp dụng'}
                   </button>
                 </div>
-              )}
+                {errors.couponCode && <p id="checkout-coupon-error" role={pickerOpen ? undefined : 'alert'} className="text-xs text-red-700">{errors.couponCode}</p>}
+                {coupon && (
+                  <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                      <Check size={15} className="shrink-0" aria-hidden="true" />
+                      Đang dùng <strong className="font-mono">{coupon.code}</strong>
+                    </span>
+                    <button type="button" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline" disabled={applyingCoupon || submitting} onClick={clearCoupon}>
+                      <X size={14} /> Bỏ mã
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="flex items-center justify-between text-sm text-slate-600">
                 <span>Tạm tính</span>
                 <span>{formatMoney(cart.totalAmount)}</span>
@@ -255,9 +273,11 @@ export default function CheckoutPage() {
                 <span className="text-xl font-extrabold text-red-600">{formatMoney(payable)}</span>
               </div>
             </div>
-            <button type="submit" disabled={submitting} className="btn-primary mt-5 w-full py-3">
-              {submitting && <Loader2 className="animate-spin" size={17} />}
-              {paymentMethod === 'VNPAY' ? 'Đặt hàng và thanh toán VNPay' : 'Xác nhận đặt hàng'}
+            <button type="submit" disabled={submitting || done || applyingCoupon} className="btn-primary mt-5 w-full py-3">
+              {(submitting || done) && <Loader2 className="motion-safe:animate-spin" size={17} aria-hidden="true" />}
+              {done && paymentMethod === 'VNPAY' ? 'Đang mở VNPay…'
+                : submitting || done ? 'Đang xử lý đơn hàng…'
+                  : paymentMethod === 'VNPAY' ? 'Đặt hàng và thanh toán VNPay' : 'Xác nhận đặt hàng'}
             </button>
             <Link to="/cart" className="btn-ghost mt-2 w-full">
               Quay lại giỏ hàng
@@ -269,14 +289,17 @@ export default function CheckoutPage() {
       <CouponPickerModal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
+        applying={applyingCoupon}
         applyingCode={applyingCode}
+        selectedCode={coupon?.code}
+        applyError={errors.couponCode}
         onSelect={(code) => applyCouponCode(code, { fromPicker: true })}
       />
     </div>
   )
 }
 
-function PaymentOption({ value, selected, onSelect, icon, title, desc, disabled = false }) {
+function PaymentOption({ value, selected, onSelect, icon, logo, title, desc, disabled = false }) {
   const active = selected === value
   return (
     <button
@@ -289,8 +312,14 @@ function PaymentOption({ value, selected, onSelect, icon, title, desc, disabled 
         active ? 'border-ink bg-paper' : 'border-slate-200 hover:border-slate-300'
       } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${active ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
-        {icon}
+      <span className="grid w-20 shrink-0 place-items-center sm:w-24" aria-hidden="true">
+        {logo ? (
+          <img src={logo} alt="" width={667} height={207} className="block h-auto w-full" />
+        ) : (
+          <span className={`grid size-10 place-items-center rounded-full ${active ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+            {icon}
+          </span>
+        )}
       </span>
       <div>
         <p className="text-sm font-semibold text-slate-800">{title}</p>

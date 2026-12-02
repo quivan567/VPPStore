@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -43,8 +44,6 @@ public class VnPayService {
     private static final Logger log = LoggerFactory.getLogger(VnPayService.class);
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VNP_DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-    /** Con it hon so phut nay truoc han giu don thi khong tao link nua (khong kip thanh toan). */
-    private static final int MIN_PAY_MINUTES = 2;
 
     private final VnPayProperties props;
     private final OrderRepository orders;
@@ -89,16 +88,15 @@ public class VnPayService {
         if (order.getOrderStatus() != OrderStatus.PENDING) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn hàng không còn ở trạng thái chờ thanh toán");
         }
-        ZonedDateTime now = ZonedDateTime.now(VN);
+        ZonedDateTime now = ZonedDateTime.now(VN).truncatedTo(ChronoUnit.SECONDS);
         // Han giu don (orderDate luu theo gio may chu) -> link khong duoc song lau hon han nay,
         // neu khong khach co the tra tien sau khi job da huy don + hoan kho ("Thanh toan lai" sat han)
-        ZonedDateTime holdDeadline = order.getOrderDate().plusMinutes(props.holdMinutes())
-                .atZone(ZoneId.systemDefault()).withZoneSameInstant(VN);
+        ZonedDateTime holdDeadline = props.paymentDeadline(order).atZone(VN).truncatedTo(ChronoUnit.SECONDS);
         ZonedDateTime expireAt = now.plusMinutes(props.expireMinutes());
         if (expireAt.isAfter(holdDeadline)) {
             expireAt = holdDeadline;
         }
-        if (expireAt.isBefore(now.plusMinutes(MIN_PAY_MINUTES))) {
+        if (!expireAt.isAfter(now)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn hàng đã quá hạn thanh toán");
         }
 

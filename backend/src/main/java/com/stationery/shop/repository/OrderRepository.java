@@ -8,11 +8,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -101,10 +103,23 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("""
             select o.id from Order o
             where o.paymentMethod = :method and o.paymentStatus = :paymentStatus
-              and o.orderStatus = :status and o.orderDate < :before
+              and o.orderStatus = :status and o.paymentDeadline <= :before
             """)
     List<Long> findIdsAwaitingPayment(@Param("method") String method,
                                       @Param("paymentStatus") PaymentStatus paymentStatus,
                                       @Param("status") OrderStatus status,
-                                      @Param("before") LocalDateTime before);
+                                      @Param("before") Instant before);
+
+    List<Order> findByPaymentMethodAndPaymentStatusAndOrderStatusAndPaymentDeadlineIsNull(
+            String paymentMethod, PaymentStatus paymentStatus, OrderStatus orderStatus);
+
+    @Modifying
+    @Query("""
+            update Order o set o.paymentDeadline = :deadline, o.updatedAt = o.updatedAt
+            where o.id = :id and o.paymentDeadline is null and o.paymentMethod = :method
+              and o.paymentStatus = :paymentStatus and o.orderStatus = :orderStatus
+            """)
+    int setLegacyPaymentDeadline(@Param("id") Long id, @Param("deadline") Instant deadline,
+                                 @Param("method") String method, @Param("paymentStatus") PaymentStatus paymentStatus,
+                                 @Param("orderStatus") OrderStatus orderStatus);
 }

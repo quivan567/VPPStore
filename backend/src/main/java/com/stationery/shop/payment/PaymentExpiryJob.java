@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -47,25 +47,24 @@ public class PaymentExpiryJob {
         this.tx = new TransactionTemplate(txManager);
     }
 
-    @Scheduled(fixedDelayString = "${app.vnpay.expiry-check-ms:300000}", initialDelay = 60_000)
+    @Scheduled(fixedDelayString = "${app.vnpay.expiry-check-ms:5000}", initialDelay = 5_000)
     public void cancelExpiredOrders() {
-        LocalDateTime before = LocalDateTime.now().minusMinutes(props.holdMinutes());
+        Instant now = Instant.now();
         List<Long> ids = orders.findIdsAwaitingPayment(PaymentMethod.VNPAY.name(), PaymentStatus.UNPAID,
-                OrderStatus.PENDING, before);
+                OrderStatus.PENDING, now);
         for (Long id : ids) {
             try {
-                tx.executeWithoutResult(s -> cancelIfStillUnpaid(id));
+                tx.executeWithoutResult(s -> cancelIfStillUnpaid(id, now));
             } catch (RuntimeException e) {
                 log.warn("Khong tu huy duoc don {}: {}", id, e.getMessage());
             }
         }
     }
 
-    private void cancelIfStillUnpaid(Long id) {
+    private void cancelIfStillUnpaid(Long id, Instant now) {
         Order order = orders.findForUpdateById(id).orElse(null);
         // Kiem tra lai sau khi khoa: co the vua thanh toan xong
-        if (order == null || order.getPaymentStatus() != PaymentStatus.UNPAID
-                || order.getOrderStatus() != OrderStatus.PENDING) {
+        if (order == null || !VnPayProperties.awaitingPayment(order) || props.paymentDeadline(order).isAfter(now)) {
             return;
         }
         for (OrderItem item : order.getItems()) {

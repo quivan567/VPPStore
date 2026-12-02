@@ -146,6 +146,9 @@ public class OrderService {
         order.setCouponCode(couponCode);
         order.setTotalAmount(total);
         order.setPaymentMethod(method.name());
+        if (method == PaymentMethod.VNPAY) {
+            order.setPaymentDeadline(vnPay.newPaymentDeadline(order));
+        }
         // UNPAID, PENDING, orderDate: gia tri mac dinh trong entity Order
 
         // Ma tam (duy nhat) de INSERT, sau do doi thanh VPP-yyyyMMdd-NNNN theo id (id duy nhat -> ma khong trung)
@@ -172,14 +175,14 @@ public class OrderService {
 
         cartService.clearCart(session);
 
-        return OrderDto.from(order, false);
+        return customerOrder(order);
     }
 
     /** Tat ca don cua minh, moi nhat truoc (FE tu loc theo trang thai). */
     @Transactional(readOnly = true)
     public List<OrderDto> myOrders() {
         return orders.findByUserIdOrderByOrderDateDescIdDesc(currentUser.requireId()).stream()
-                .map(o -> OrderDto.from(o, false))
+                .map(this::customerOrder)
                 .toList();
     }
 
@@ -187,8 +190,12 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderDto myOrder(Long id) {
         return orders.findByIdAndUserId(id, currentUser.requireId())
-                .map(o -> OrderDto.from(o, false))
+                .map(this::customerOrder)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+    }
+
+    private OrderDto customerOrder(Order order) {
+        return OrderDto.forCustomer(order, VnPayProperties.awaitingPayment(order) ? vnPay.paymentDeadline(order) : null);
     }
 
     /** Doc lai ton kho thuc te tu DB (entity trong persistence context co the da cu) de bao loi ro rang. */

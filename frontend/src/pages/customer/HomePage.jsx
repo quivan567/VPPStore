@@ -4,8 +4,13 @@ import { Backpack, Bot, FolderOpen, PackageCheck, PackageSearch, Printer, Rotate
 import { catalogApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import ProductCard from '../../components/ProductCard'
-import { ErrorState, Spinner } from '../../components/ui'
-import { SHOP_NAME } from '../../utils/constants'
+import ProductGridSkeleton from '../../components/ProductGridSkeleton'
+import { ErrorState } from '../../components/ui'
+import { SHOP_NAME, storeCategoryName } from '../../utils/constants'
+import BannerCarousel from './BannerCarousel'
+
+const CATEGORY_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5'
+const FEATURED_GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4'
 
 // Anh tu Unsplash (giay phep Unsplash), luu san trong public/images de demo khong can mang
 const CATEGORY_IMAGES = {
@@ -20,21 +25,18 @@ const SHOP_SHORTCUTS = [
   {
     icon: Backpack,
     label: 'Đồ dùng đi học',
-    description: 'Thước, compa, tẩy và hộp bút',
     category: 'Dụng cụ học tập',
     fallbackQuery: 'học',
   },
   {
     icon: Printer,
     label: 'Giấy in A4',
-    description: 'Giấy dùng cho máy in và photocopy',
     category: 'Giấy',
     query: 'giấy in A4',
   },
   {
     icon: FolderOpen,
     label: 'Sắp xếp hồ sơ',
-    description: 'File còng, bìa nhựa và kẹp tài liệu',
     category: 'Dụng cụ văn phòng',
     query: 'tài liệu',
   },
@@ -74,38 +76,29 @@ export default function HomePage() {
   const location = useLocation()
   const ready = !cats.loading && !featured.loading
   useEffect(() => {
-    if (location.hash === '#about' && ready) document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' })
+    if (location.hash === '#about' && ready) document.getElementById('about')?.scrollIntoView()
   }, [location.key, location.hash, ready])
 
   return (
     <div>
-      <Container className="pt-4 sm:pt-7">
-        <section className="store-hero grid overflow-hidden rounded-2xl bg-ink text-white md:grid-cols-[1.05fr_1fr]">
-          <div className="relative z-10 self-center px-6 py-9 sm:px-10 lg:px-14 lg:py-14">
-            <h1 className="max-w-xl text-[clamp(2rem,4.6vw,4rem)] font-bold leading-[1.13] tracking-tight">
-              Văn phòng phẩm <span className="block text-[#d8f56b]">cho mỗi ngày</span>
-            </h1>
-            <p className="mt-4 max-w-sm leading-relaxed text-blue-100">
-              Từ bút viết, sổ tay đến giấy in và dụng cụ cho bàn làm việc.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/products" className="btn bg-[#d8f56b] px-5 text-[#172c53] hover:bg-[#e7fa9f]">Khám phá sản phẩm</Link>
-              <button type="button" onClick={openChat} className="btn border border-white/35 px-4 text-white hover:bg-white/10">
-                <Bot size={18} /> Hỏi trợ lý AI
-              </button>
-            </div>
-          </div>
-          <div className="store-hero-image">
-            <img src="/images/hero.jpg" alt="Bút máy viết trên trang giấy kẻ dòng" className="h-full w-full object-cover" fetchPriority="high" />
-          </div>
-        </section>
+      <Container className="pt-3 sm:pt-5">
+        <h1 className="sr-only">VPP Store – Văn phòng phẩm cho mỗi ngày</h1>
+        <BannerCarousel categories={categories} />
+        <img
+          src="/banners/canh-bao-lua-dao.webp"
+          alt="Cảnh báo lừa đảo mạo danh shipper. Chỉ thanh toán khi nhận hàng, bảo vệ số điện thoại và tránh bấm vào đường dẫn lạ."
+          width={1920}
+          height={300}
+          decoding="async"
+          className="mt-2.5 block h-auto w-full rounded-xl sm:mt-3"
+        />
       </Container>
 
-      <section className="pt-6 pb-3 sm:pt-8" aria-labelledby="shop-shortcuts-heading">
-        <Container>
-          <h2 id="shop-shortcuts-heading" className="mb-3 text-xl font-bold text-ink sm:text-2xl">Mua theo nhu cầu</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {SHOP_SHORTCUTS.map(({ icon: Icon, label, description, category, query, fallbackQuery }) => {
+      <section className="pt-4 pb-1 sm:pt-5" aria-labelledby="shop-shortcuts-heading">
+        <Container className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 id="shop-shortcuts-heading" className="text-sm font-bold text-ink">Mua theo nhu cầu</h2>
+          <div className="flex flex-wrap gap-2">
+            {SHOP_SHORTCUTS.map(({ icon: Icon, label, category, query, fallbackQuery }) => {
               const match = categories.find((item) => item.name === category)
               const params = new URLSearchParams()
               if (match) params.set('categoryId', String(match.id))
@@ -116,15 +109,10 @@ export default function HomePage() {
                 <Link
                   key={label}
                   to={`/products?${params}`}
-                  className="card group flex items-center gap-3 p-3 transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:p-4"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#e5dfd3] bg-[#faf7ef] px-3 text-sm font-semibold text-[#172a50] transition hover:border-[#c6bca8] hover:bg-[#eee8da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-ink transition group-hover:bg-white">
-                    <Icon size={22} aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block font-bold text-ink">{label}</span>
-                    <span className="mt-0.5 block text-sm text-slate-600">{description}</span>
-                  </span>
+                  <Icon size={15} aria-hidden="true" />
+                  {label}
                 </Link>
               )
             })}
@@ -156,11 +144,21 @@ export default function HomePage() {
             <h2 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Danh mục sản phẩm</h2>
           </div>
           {cats.loading ? (
-            <Spinner />
+            <>
+              <span role="status" className="sr-only">Đang tải danh mục…</span>
+              <div className={CATEGORY_GRID} aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={index} className="card overflow-hidden motion-safe:animate-pulse">
+                    <div className="aspect-[16/10] bg-slate-100" />
+                    <div className="mx-auto my-4 h-3 w-1/2 rounded bg-slate-100" />
+                  </div>
+                ))}
+              </div>
+            </>
           ) : cats.error ? (
             <ErrorState message={cats.error} onRetry={cats.reload} />
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className={CATEGORY_GRID}>
               {categories.map((c) => (
                 <Link key={c.id} to={`/products?categoryId=${c.id}`} className="card group overflow-hidden text-center transition hover:border-blue-400">
                   <div className="overflow-hidden bg-paper">
@@ -171,7 +169,7 @@ export default function HomePage() {
                       loading="lazy"
                     />
                   </div>
-                  <p className="p-3 text-sm font-bold text-ink">{c.name}</p>
+                  <p className="p-3 text-sm font-bold text-ink">{storeCategoryName(c.name)}</p>
                 </Link>
               ))}
             </div>
@@ -189,11 +187,14 @@ export default function HomePage() {
             </Link>
           </div>
           {featured.loading ? (
-            <Spinner />
+            <>
+              <span role="status" className="sr-only">Đang tải sản phẩm gợi ý…</span>
+              <ProductGridSkeleton count={8} className={FEATURED_GRID} />
+            </>
           ) : featured.error ? (
             <ErrorState message={featured.error} onRetry={featured.reload} />
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            <div className={FEATURED_GRID}>
               {(featured.data ?? []).map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
@@ -239,7 +240,7 @@ export default function HomePage() {
       </section>
 
       {/* About */}
-      <section id="about" className="scroll-mt-32 bg-paper py-14">
+      <section id="about" className="scroll-mt-[var(--store-header-clearance)] bg-paper py-14">
         <Container className="grid items-center gap-10 lg:grid-cols-2">
           <div className="overflow-hidden rounded-3xl">
             <img src="/images/about.jpg" alt="Sổ tay mở trên bàn làm việc" className="aspect-[4/3] w-full object-cover" loading="lazy" />

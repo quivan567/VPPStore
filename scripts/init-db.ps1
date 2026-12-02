@@ -3,6 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
 # Mat khau doc tu bien moi truong DB_PASSWORD / PG_PASSWORD, hoac tu backend\.env.
 
+param([int]$DbPort = 3306)
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
@@ -29,7 +31,8 @@ $dbPassword = $env:DB_PASSWORD
 if (-not $dbPassword) { $dbPassword = Read-EnvValue "DB_PASSWORD" }
 $pgPassword = $env:PG_PASSWORD
 if (-not $pgPassword) { $pgPassword = Read-EnvValue "PG_PASSWORD" }
-$dbUser = if ($env:DB_USERNAME) { $env:DB_USERNAME } else { "root" }
+$dbUser = if ($env:DB_USERNAME) { $env:DB_USERNAME } else { Read-EnvValue "DB_USERNAME" }
+if (-not $dbUser) { $dbUser = "root" }
 $pgUser = if ($env:PG_USERNAME) { $env:PG_USERNAME } else { "postgres" }
 
 $mysql = Find-Tool "mysql" @(
@@ -52,10 +55,12 @@ if (-not $psql) { throw "Khong tim thay psql.exe. Cai PostgreSQL va them bin vao
 
 Write-Output "Tao MariaDB database stationery..."
 $env:MYSQL_PWD = $dbPassword
-& $mysql -u $dbUser --protocol=tcp -h localhost --default-character-set=utf8mb4 -e "source database/schema.sql"
+& $mysql -u $dbUser --protocol=tcp -h localhost -P $DbPort --default-character-set=utf8mb4 --abort-source-on-error -e "source database/schema.sql"
 if ($LASTEXITCODE -ne 0) { throw "schema.sql that bai" }
-& $mysql -u $dbUser --protocol=tcp -h localhost --default-character-set=utf8mb4 stationery -e "source database/seed.sql"
-if ($LASTEXITCODE -ne 0) { throw "seed.sql that bai" }
+foreach ($seed in @("seed-catalog-snapshot.sql", "seed-demo-accounts.sql", "seed-test-coupons.sql")) {
+    & $mysql -u $dbUser --protocol=tcp -h localhost -P $DbPort --default-character-set=utf8mb4 --abort-source-on-error stationery -e "source database/$seed"
+    if ($LASTEXITCODE -ne 0) { throw "$seed that bai." }
+}
 Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
 
 Write-Output "Tao PostgreSQL database stationery_vector..."

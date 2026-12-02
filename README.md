@@ -24,11 +24,13 @@ DB_PASSWORD=mật_khẩu_MariaDB
 PG_PASSWORD=mật_khẩu_PostgreSQL
 ```
 
-Tạo database và nạp dữ liệu mẫu, đứng ở thư mục gốc dự án:
+Tạo database và nạp bản dữ liệu demo của nhóm, đứng ở thư mục gốc dự án:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
 ```
+
+Nếu MariaDB demo chạy ở cổng khác, thêm `-DbPort 3307` và đặt cùng cổng trong `DB_URL` của `backend/.env`.
 
 Chạy backend, cổng 8080. Nếu mở bằng IntelliJ thì Working directory phải là thư mục `backend`.
 
@@ -52,7 +54,15 @@ Tài khoản demo:
 - Admin: `admin@vpp.vn` / `Admin@123`
 - Khách: `an@gmail.com` / `Customer@123`
 
-Muốn tạo lại dữ liệu từ đầu: `DROP DATABASE stationery;` rồi chạy lại `scripts\init-db.ps1`.
+### Dữ liệu demo của nhóm
+
+`database/seed-catalog-snapshot.sql` chứa danh mục, phân loại, nhãn hàng và sản phẩm. Ảnh sản phẩm đi cùng mã nguồn trong `frontend/public/products`. Khi khởi tạo, các bảng đơn hàng, trạng thái đơn và lượt dùng coupon bắt đầu trống.
+
+Nếu import thủ công, chạy `database/schema.sql` rồi nạp các file sau vào database `stationery` theo thứ tự.
+
+1. `database/seed-catalog-snapshot.sql` nạp sản phẩm vào danh mục trống. File báo lỗi khi đã có danh mục hoặc nhãn hàng.
+2. `database/seed-demo-accounts.sql` nạp các tài khoản demo hiện có trong dự án và giữ nguyên tài khoản đã tồn tại.
+3. `database/seed-test-coupons.sql` nạp bốn mã coupon hiện có. Hạn dùng tính từ ngày tạo trên mỗi máy. Mã đã tồn tại giữ nguyên cài đặt và lượt dùng.
 
 ## Cấu hình thêm trong `backend/.env`
 

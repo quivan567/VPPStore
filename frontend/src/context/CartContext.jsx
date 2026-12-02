@@ -19,18 +19,23 @@ export function CartProvider({ children }) {
   const { user, loading: authLoading } = useAuth()
   const [cart, setCart] = useState(EMPTY)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
+  const [loadError, setLoadError] = useState(null)
+  const [pending, setPending] = useState(null)
   const cartScope = useRef({ busy: false, revision: 0 })
   const userId = user?.id
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ quiet = false } = {}) => {
     const scope = cartScope.current
     const revision = ++scope.revision
+    if (!quiet) setLoading(true)
     try {
       const next = await cartApi.get()
-      if (scope === cartScope.current && revision === scope.revision) setCart(next)
+      if (scope === cartScope.current && revision === scope.revision) {
+        setCart(next)
+        setLoadError(null)
+      }
     } catch (error) {
-      if (scope === cartScope.current && revision === scope.revision) toast.error(errorMessage(error))
+      if (scope === cartScope.current && revision === scope.revision) setLoadError(errorMessage(error))
     } finally {
       if (scope === cartScope.current && revision === scope.revision) setLoading(false)
     }
@@ -39,28 +44,29 @@ export function CartProvider({ children }) {
   useEffect(() => {
     if (authLoading) return
     cartScope.current = { busy: false, revision: 0 }
-    setBusy(false)
+    setPending(null)
+    setCart(EMPTY)
+    setLoadError(null)
     toast.dismiss('cart-added', 'cart-added')
     if (userId == null) {
-      setCart(EMPTY)
       setLoading(false)
       return
     }
 
-    setLoading(true)
     refresh()
   }, [authLoading, userId, refresh])
 
-  const run = useCallback(async (fn, onSuccess) => {
+  const run = useCallback(async (operation, fn, onSuccess) => {
     const scope = cartScope.current
     if (scope.busy) return false
     scope.busy = true
-    setBusy(true)
+    setPending(operation)
     try {
       const next = await fn()
       if (scope !== cartScope.current) return false
       scope.revision++
       setCart(next)
+      setLoadError(null)
       setLoading(false)
       onSuccess?.(next)
       return true
@@ -69,7 +75,7 @@ export function CartProvider({ children }) {
       return false
     } finally {
       scope.busy = false
-      if (scope === cartScope.current) setBusy(false)
+      if (scope === cartScope.current) setPending(null)
     }
   }, [])
 
@@ -105,7 +111,7 @@ export function CartProvider({ children }) {
       }
 
       trackEvent('add_to_cart', { productId: product.id, quantity })
-      return run(() => cartApi.add(product.id, quantity), (next) => {
+      return run({ type: 'add', productId: product.id }, () => cartApi.add(product.id, quantity), (next) => {
         const item = next.items.find((entry) => entry.productId === product.id)
         const addedProduct = item ?? product
 
@@ -156,16 +162,19 @@ export function CartProvider({ children }) {
     },
     [run, user],
   )
-  const updateQuantity = useCallback((productId, quantity) => run(() => cartApi.update(productId, quantity)), [run])
-  const removeItem = useCallback(
-    (productId) => run(() => cartApi.remove(productId), () => toast.success('Đã xóa sản phẩm khỏi giỏ hàng')),
+  const updateQuantity = useCallback(
+    (productId, quantity) => run({ type: 'update', productId }, () => cartApi.update(productId, quantity)),
     [run],
   )
-  const clearCart = useCallback(() => run(() => cartApi.clear()), [run])
+  const removeItem = useCallback(
+    (productId) => run({ type: 'remove', productId }, () => cartApi.remove(productId), () => toast.success('Đã xóa sản phẩm khỏi giỏ hàng')),
+    [run],
+  )
+  const clearCart = useCallback(() => run({ type: 'clear' }, () => cartApi.clear()), [run])
 
   const value = useMemo(
-    () => ({ cart, loading, busy, refresh, addItem, updateQuantity, removeItem, clearCart, setCart }),
-    [cart, loading, busy, refresh, addItem, updateQuantity, removeItem, clearCart],
+    () => ({ cart, loading, loadError, busy: pending !== null, pending, refresh, addItem, updateQuantity, removeItem, clearCart, setCart }),
+    [cart, loading, loadError, pending, refresh, addItem, updateQuantity, removeItem, clearCart],
   )
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

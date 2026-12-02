@@ -142,7 +142,7 @@ const groups = [
 async function login(client, account, label) {
   const r = await client.call('POST', '/api/auth/login', account)
   if (r.status !== 200) {
-    console.error(red(`Khong dang nhap duoc ${label} (${account.email}) - HTTP ${r.status}. Da nap database/seed.sql chua?`))
+    console.error(red(`Khong dang nhap duoc ${label} (${account.email}) - HTTP ${r.status}. Da nap database/seed-demo-accounts.sql chua?`))
     process.exit(2)
   }
 }

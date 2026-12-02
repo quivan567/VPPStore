@@ -1,7 +1,7 @@
 -- MariaDB schema - Website ban van phong pham (6 bang, chi thanh toan COD, gio hang luu Session nen KHONG co bang cart)
 -- Chay (PowerShell, tu thu muc goc du an):
 --   mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
---   mysql -u root -p --default-character-set=utf8mb4 stationery -e "source database/seed.sql"
+--   Sau schema, nap seed-catalog-snapshot.sql, seed-demo-accounts.sql va seed-test-coupons.sql vao stationery.
 -- Luu y: backend dung JPA ddl-auto=update nen cung tu tao bang; file nay la tai lieu thiet ke / dung de tao DB thu cong.
 
 CREATE DATABASE IF NOT EXISTS stationery CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -29,18 +29,46 @@ CREATE TABLE IF NOT EXISTS categories (
     updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS subcategories (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    category_id BIGINT NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    UNIQUE (category_id, name),
+    FOREIGN KEY (category_id) REFERENCES categories (id)
+);
+
+CREATE TABLE IF NOT EXISTS brands (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(80) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS subcategory_brands (
+    subcategory_id BIGINT NOT NULL,
+    brand_id BIGINT NOT NULL,
+    PRIMARY KEY (subcategory_id, brand_id),
+    FOREIGN KEY (subcategory_id) REFERENCES subcategories (id),
+    FOREIGN KEY (brand_id) REFERENCES brands (id)
+);
+
 CREATE TABLE IF NOT EXISTS products (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     category_id BIGINT        NOT NULL,
+    subcategory_id BIGINT,
+    brand_id BIGINT,
     name        VARCHAR(200)  NOT NULL,
+    brand       VARCHAR(80),
+    product_type VARCHAR(80),
     description VARCHAR(2000),
     price       DECIMAL(12,0) NOT NULL,
+    original_price DECIMAL(12,0),
     quantity    INT           NOT NULL DEFAULT 0 COMMENT 'ton kho',
     image_url   VARCHAR(500),
     status      BOOLEAN       NOT NULL DEFAULT TRUE COMMENT 'TRUE = dang ban, FALSE = an',
     created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories (id),
+    FOREIGN KEY (subcategory_id) REFERENCES subcategories (id),
+    FOREIGN KEY (brand_id) REFERENCES brands (id),
     INDEX idx_products_category (category_id),
     INDEX idx_products_name (name)
 );
@@ -54,6 +82,7 @@ CREATE TABLE IF NOT EXISTS orders (
     shipping_address VARCHAR(255)  NOT NULL,
     note             VARCHAR(500),
     order_date       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_deadline DATETIME(6),
     total_amount     DECIMAL(12,0) NOT NULL DEFAULT 0,
     discount_amount  DECIMAL(12,0) NOT NULL DEFAULT 0,
     coupon_code      VARCHAR(30),
@@ -64,7 +93,8 @@ CREATE TABLE IF NOT EXISTS orders (
     updated_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users (id),
     INDEX idx_orders_user (user_id),
-    INDEX idx_orders_date (order_date)
+    INDEX idx_orders_date (order_date),
+    INDEX idx_orders_payment_expiry (payment_method, payment_status, order_status, payment_deadline)
 );
 
 CREATE TABLE IF NOT EXISTS order_items (

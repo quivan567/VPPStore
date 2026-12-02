@@ -24,6 +24,7 @@ export default function ProfilePage() {
 
   const submit = async (e) => {
     e.preventDefault()
+    if (saving) return
     const er = {}
     if (!form.fullName.trim()) er.fullName = 'Vui lòng nhập họ tên'
     if (!EMAIL_RE.test(form.email.trim())) er.email = 'Email không hợp lệ'
@@ -74,7 +75,8 @@ export default function ProfilePage() {
         </div>
         <div className="flex justify-end">
           <button type="submit" className="btn-primary" disabled={saving}>
-            {saving && <Loader2 className="animate-spin" size={16} />} Lưu thay đổi
+            {saving && <Loader2 className="motion-safe:animate-spin" size={16} aria-hidden="true" />}
+            {saving ? 'Đang lưu…' : 'Lưu thay đổi'}
           </button>
         </div>
       </form>

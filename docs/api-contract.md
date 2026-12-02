@@ -22,10 +22,10 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 { "id": 2, "fullName": "Nguyễn Văn An", "email": "an@gmail.com", "phone": "0912345678",
   "address": "...", "role": "CUSTOMER" /* | ADMIN */, "status": true, "createdAt": "..." }
 
-// Product  (imageUrl: link https://... hoặc đường dẫn nội bộ như "/products/p01.svg"; null = FE hiện biểu tượng theo loại.
+// Product  (imageUrl: link https://... hoặc đường dẫn nội bộ như "/products/p01.jpg"; null = FE hiện biểu tượng theo loại.
 //           Chỉ lưu CHUỖI đường dẫn, không upload file. 32 ảnh minh họa nằm ở frontend/public/products/)
 { "id": 1, "name": "...", "description": "...", "price": 5000, "quantity": 200,
-  "imageUrl": "/products/p01.svg", "status": true, "categoryId": 1, "categoryName": "Bút viết" }
+  "imageUrl": "/products/p01.jpg", "status": true, "categoryId": 1, "categoryName": "Bút viết" }
 
 // Category
 { "id": 1, "name": "Bút viết", "description": "...", "status": true }   // admin có thêm "productCount"
@@ -59,9 +59,12 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | `/api/products?q&categoryId&sort&page&size` | `sort`: `newest`(mặc định)`|price_asc|price_desc|name`. Chỉ trả sản phẩm `status=true` và loại `status=true`. |
+| GET | `/api/products?q&categoryId&productType&brand&minPrice&maxPrice&inStock&onSale&sort&page&size` | Có thể truyền nhiều tham số `brand`. Khoảng giá bao gồm hai đầu. `inStock=true` chỉ lấy sản phẩm có tồn kho lớn hơn 0. `onSale=true` chỉ lấy sản phẩm có `originalPrice` cao hơn `price`. `sort`: `newest` (mặc định), `oldest`, `price_asc`, `price_desc`, `name`, `name_desc`, `best_selling` (số lượng trong đơn đã giao). Chỉ trả sản phẩm và danh mục đang hiển thị. |
+| GET | `/api/products/classifications?onSale` | Danh sách các tổ hợp `categoryId`, `brand`, `productType` của sản phẩm đang hiển thị. Truyền `onSale=true` để lấy tổ hợp trong khuyến mãi. Sản phẩm có thể thiếu nhãn hoặc loại. |
 | GET | `/api/products/{id}` | 404 nếu ẩn/không tồn tại. |
 | GET | `/api/categories` | Chỉ loại `status=true`. |
+
+`price` là giá bán dùng khi lọc giá, thêm vào giỏ và đặt hàng. `originalPrice` là giá gốc để hiển thị khi giảm giá và có thể là `null`.
 
 ## 3. Giỏ hàng (HttpSession, không cần đăng nhập)
 
@@ -129,7 +132,7 @@ Tự tạo khi: đặt hàng thành công, thanh toán VNPay thành công, admin
 
 Luồng: checkout với `paymentMethod: "VNPAY"` → FE gọi `POST /api/payments/vnpay/create` → chuyển trình duyệt sang `paymentUrl` → VNPay chuyển khách về `/payment/vnpay-return?vnp_...` (FE) và gọi IPN (server-to-server).
 Mọi dữ liệu VNPay gửi về được kiểm chữ ký HMAC-SHA512 + số tiền; cập nhật idempotent (bảng `payment_transactions`, mỗi lần bấm thanh toán = 1 `txnRef`).
-Đơn VNPay chưa thanh toán sau `app.vnpay.hold-minutes` (30 phút) → hệ thống tự hủy + hoàn kho (`PaymentExpiryJob`).
+Khi tạo đơn VNPay, hệ thống lưu `payment_deadline` theo `app.vnpay.hold-minutes` (mặc định 24 giờ). Đơn chưa thanh toán quá mốc này được tự hủy và hoàn kho (`PaymentExpiryJob`). API đơn hàng khách trả `paymentDeadline` theo ISO 8601 UTC khi đơn còn chờ thanh toán VNPay.
 
 | Method | Path | Quyền | Body / Query | Trả về |
 |---|---|---|---|---|
@@ -156,15 +159,25 @@ Admin: đơn online không được sửa số lượng (lệch số tiền đã
 | Method | Path | Ghi chú |
 |---|---|---|
 | GET | `/api/admin/products/stats` | `totalProducts`, `activeProducts`, `lowStockProducts` (1–20), `outOfStockProducts`. |
+| GET | `/api/admin/products/classifications` | Các tổ hợp `categoryId`, `brand`, `productType` để gợi ý phân loại, gồm cả sản phẩm và danh mục ẩn. |
 | GET | `/api/admin/products?q&categoryId&status&stock&minPrice&maxPrice&sort&page&size` | Gồm SP ẩn. `q`: tên/id/SKU `SP-12`. `stock`: `IN_STOCK`\|`LOW`\|`OUT`. `sort`: `newest`\|`oldest`\|`price_asc`\|`price_desc`\|`name`\|`stock_asc`. Có `createdAt`/`updatedAt`. |
 | GET | `/api/admin/products/{id}` | |
-| POST | `/api/admin/products` | `{name,description,price,quantity,imageUrl,categoryId,status}` → 201. Validate: tên bắt buộc, price > 0, quantity ≥ 0 (nguyên), loại tồn tại. |
-| PUT | `/api/admin/products/{id}` | Cùng body. |
+| POST | `/api/admin/products` | `{name,description,price,originalPrice?,quantity,imageUrl,categoryId,subcategoryId,brandId?,status}` → 201. Danh mục con phải thuộc danh mục chính đã chọn. Nhãn hàng phải được gán cho danh mục con, hoặc gửi `brandId: 0` để bỏ trống. Giá gốc khác 0 phải cao hơn giá bán. |
+| PUT | `/api/admin/products/{id}` | Cùng body. Gửi `originalPrice: 0` để gỡ khuyến mãi. Khi bỏ qua trường này, giá gốc cũ được giữ nếu vẫn cao hơn giá bán. |
 | PATCH | `/api/admin/products/{id}/status` | `{status:boolean}` (ẩn/hiện). |
 | PATCH | `/api/admin/products/{id}/stock` | `{type:INCREASE\|DECREASE, quantity≥1, reason?}`. |
 | DELETE | `/api/admin/products/{id}` | 204. **409** nếu sản phẩm đã nằm trong đơn hàng nào. |
 
 > Sau khi tạo/sửa/xóa/ẩn sản phẩm, gọi `ProductIndexer.reindexAsync()` để chatbot cập nhật dữ liệu RAG.
+
+### Danh mục con và nhãn hàng
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/admin/classifications` | Trả `{subcategories,brands}`. Mỗi danh mục con kèm `categoryId` và mảng nhãn hàng đã gán. |
+| POST | `/api/admin/classifications/subcategories` | `{categoryId,name}`. Tên danh mục con duy nhất trong cùng danh mục chính. |
+| POST | `/api/admin/classifications/brands` | `{name}`. Nhãn dùng được cho nhiều danh mục con. |
+| PUT | `/api/admin/classifications/subcategories/{id}/brands` | `{brandIds}`. Trả 409 nếu bỏ nhãn đang được sản phẩm trong danh mục con sử dụng. |
 
 ### Loại sản phẩm
 | Method | Path | Ghi chú |

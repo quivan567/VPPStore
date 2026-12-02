@@ -1,6 +1,7 @@
 package com.stationery.shop.catalog;
 
 import com.stationery.shop.catalog.CatalogDtos.CategoryDto;
+import com.stationery.shop.catalog.CatalogDtos.ClassificationDto;
 import com.stationery.shop.catalog.CatalogDtos.PageResponse;
 import com.stationery.shop.catalog.CatalogDtos.ProductDto;
 import com.stationery.shop.repository.CategoryRepository;
@@ -36,15 +37,18 @@ public class CatalogController {
         this.categoryRepository = categoryRepository;
     }
 
-    /** sort: newest (mac dinh) | price_asc | price_desc | name */
     @GetMapping("/products")
     public PageResponse<ProductDto> products(@RequestParam(defaultValue = "") String q,
                                              @RequestParam(required = false) Long categoryId,
+                                             @RequestParam(defaultValue = "") String productType,
+                                             @RequestParam(defaultValue = "false") boolean onSale,
+                                             @RequestParam(required = false, name = "brand") List<String> brands,
                                              @RequestParam(defaultValue = "newest") String sort,
                                              @RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "12") int size,
                                              @RequestParam(required = false) BigDecimal minPrice,
-                                             @RequestParam(required = false) BigDecimal maxPrice) {
+                                             @RequestParam(required = false) BigDecimal maxPrice,
+                                             @RequestParam(defaultValue = "false") boolean inStock) {
         if ((minPrice != null && minPrice.signum() < 0)
                 || (maxPrice != null && maxPrice.signum() < 0)
                 || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
@@ -55,12 +59,21 @@ public class CatalogController {
             case "price_asc" -> Sort.by(Sort.Order.asc("price")).and(newest);
             case "price_desc" -> Sort.by(Sort.Order.desc("price")).and(newest);
             case "name" -> Sort.by(Sort.Order.asc("name")).and(newest);
+            case "name_desc" -> Sort.by(Sort.Order.desc("name")).and(newest);
+            case "oldest" -> Sort.by(Sort.Order.asc("id"));
             default -> newest;
         };
         int safeSize = Math.min(Math.max(size, 1), 60);
-        var result = productRepository.search(q.trim(), categoryId, minPrice, maxPrice,
+        boolean filterBrands = brands != null && !brands.isEmpty();
+        var result = productRepository.search(q.trim(), categoryId, productType.trim(), onSale, filterBrands,
+                filterBrands ? brands : List.of(""), minPrice, maxPrice, inStock, "best_selling".equals(sort),
                 PageRequest.of(Math.max(page, 0), safeSize, order));
         return PageResponse.of(result, ProductDto::from);
+    }
+
+    @GetMapping("/products/classifications")
+    public List<ClassificationDto> classifications(@RequestParam(defaultValue = "false") boolean onSale) {
+        return productRepository.findPublicClassifications(onSale);
     }
 
     @GetMapping("/products/{id}")

@@ -65,3 +65,8 @@ export const CATEGORY_EMOJI = {
 }
 
 export const SHOP_NAME = 'VPP Store'
+
+export const storeCategoryName = (name) => name === 'Dụng cụ học tập' ? 'Máy tính & phụ kiện học tập' : name
+
+export const PROMOTION_TITLE = 'Khuyến mãi'
+export const PROMOTION_PATH = '/products?onSale=true'

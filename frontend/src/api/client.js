@@ -21,12 +21,15 @@ api.interceptors.response.use(
       403: 'Bạn không có quyền thực hiện thao tác này',
       // Spring tra 404 khong co "message" khi endpoint chua duoc viet -> goi y ro cho nhom lam backend
       404: import.meta.env.DEV ? `API chưa có ở backend: ${method} ${url}` : 'Không tìm thấy dữ liệu',
-      405: `API chưa hỗ trợ phương thức này: ${method} ${url}`,
+      405: import.meta.env.DEV ? `API chưa hỗ trợ phương thức này: ${method} ${url}` : 'Thao tác này hiện chưa khả dụng',
       500: 'Lỗi máy chủ, vui lòng thử lại sau',
     }
+    const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
     error.userMessage =
       serverMessage ??
-      (error.response ? (byStatus[status] ?? 'Có lỗi xảy ra, vui lòng thử lại') : 'Không kết nối được máy chủ, vui lòng thử lại sau')
+      (error.response ? (byStatus[status] ?? 'Có lỗi xảy ra, vui lòng thử lại')
+        : timedOut ? 'Máy chủ phản hồi quá lâu, vui lòng thử lại sau'
+          : 'Không kết nối được máy chủ, vui lòng thử lại sau')
     error.fieldErrors = error.response?.data?.errors ?? {}
     if (import.meta.env.DEV && status >= 400 && !serverMessage) {
       console.warn(`[API] ${method} ${url} -> ${status}`, error.response?.data)

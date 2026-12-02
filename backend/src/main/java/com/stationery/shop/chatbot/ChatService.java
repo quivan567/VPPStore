@@ -46,7 +46,7 @@ public class ChatService {
     private static final String SYSTEM_PROMPT = """
             Bạn là trợ lý tư vấn bán hàng của một cửa hàng văn phòng phẩm trực tuyến.
             Quy tắc bắt buộc:
-            1. Chỉ tư vấn dựa trên mục "SẢN PHẨM LIÊN QUAN" được cung cấp. Tuyệt đối không bịa sản phẩm, giá hay số lượng tồn kho.
+            1. Chỉ giới thiệu sản phẩm còn hàng trong mục "SẢN PHẨM LIÊN QUAN". Không dùng giá hoặc tồn kho từ lịch sử hội thoại. Tuyệt đối không bịa sản phẩm, giá hay số lượng tồn kho.
             2. Nếu không có sản phẩm phù hợp, hãy nói rõ là cửa hàng chưa có và gợi ý khách mô tả cụ thể hơn.
             3. Trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa khoảng 120 từ). Viết giá dạng 12.000đ.
             4. Khi gợi ý, nêu tên sản phẩm và lý do phù hợp với nhu cầu của khách.
@@ -138,18 +138,30 @@ public class ChatService {
         List<Document> docs = vectorStore.similaritySearch(
                 SearchRequest.builder().query(message).topK(topK).build());
 
-        // Phong thu: Vector Store cu co the con san pham da an -> chi dua san pham dang
-        // ban vao prompt
-        Set<Long> activeIds = productRepository.findAllActive().stream()
-                .map(Product::getId).collect(Collectors.toSet());
+        List<Long> retrievedIds = docs.stream()
+                .map(d -> d.getMetadata().get("productId"))
+                .filter(Number.class::isInstance)
+                .map(id -> ((Number) id).longValue())
+                .distinct()
+                .toList();
+        if (retrievedIds.isEmpty()) {
+            return null;
+        }
+
+        // Dùng thông tin đang bán và tồn kho hiện tại thay cho dữ liệu cũ trong vector.
+        Map<Long, Product> available = productRepository.findActiveInStockByIds(retrievedIds).stream()
+                .collect(Collectors.toMap(Product::getId, p -> p));
+        if (available.isEmpty()) {
+            return null;
+        }
 
         Set<Long> candidateIds = new LinkedHashSet<>(); // gợi ý
         StringBuilder context = new StringBuilder(); // san pham lien quan hien thi trong prompt
-        for (Document d : docs) {
-            Object pid = d.getMetadata().get("productId");
-            if (pid instanceof Number n && activeIds.contains(n.longValue())) {
-                candidateIds.add(n.longValue());
-                context.append("[Mã ").append(n.longValue()).append("] ").append(d.getText()).append('\n');
+        for (Long id : retrievedIds) {
+            Product product = available.get(id);
+            if (product != null) {
+                candidateIds.add(id);
+                context.append("[Mã ").append(id).append("] ").append(ProductIndexer.productText(product)).append('\n');
             }
         }
 
@@ -160,7 +172,7 @@ public class ChatService {
                 LỊCH SỬ HỘI THOẠI GẦN ĐÂY:
                 %s
                 CÂU HỎI CỦA KHÁCH: %s
-                """.formatted(context.isEmpty() ? "(không có sản phẩm nào khớp)\n" : context, history(conversationId),
+                """.formatted(context, history(conversationId),
                 message);
 
         // 3. GENERATION: Gemini sinh cau tra loi
@@ -169,12 +181,23 @@ public class ChatService {
             throw new IllegalStateException("Gemini tra ve noi dung rong");
         }
 
-        List<Long> suggested = parseIds(raw, candidateIds);
+        if (!IDS_LINE.matcher(raw).find()) {
+            return null;
+        }
+        List<Long> suggested = parseIds(raw);
+        if (!candidateIds.containsAll(suggested)) {
+            return null;
+        }
+        suggested = suggested.stream().limit(MAX_CARDS).toList();
+        List<ProductCard> cards = toCards(suggested);
+        if (cards.size() != suggested.size()) {
+            return null;
+        }
         String text = IDS_LINE.matcher(raw).replaceAll("").trim();
-        return new ChatReply(conversationId, text, toCards(suggested), "ai");
+        return new ChatReply(conversationId, text, cards, "ai");
     }
 
-    private static List<Long> parseIds(String raw, Set<Long> allowed) {
+    private static List<Long> parseIds(String raw) {
         Matcher m = IDS_LINE.matcher(raw);
         List<Long> ids = new ArrayList<>();
         while (m.find()) {
@@ -182,9 +205,7 @@ public class ChatService {
                 if (!part.isBlank()) {
                     try {
                         long id = Long.parseLong(part.trim());
-                        // chi nhan ma nam trong tap san pham da truy xuat -> chan model "bia" ma san
-                        // pham
-                        if (allowed.contains(id) && !ids.contains(id)) {
+                        if (!ids.contains(id)) {
                             ids.add(id);
                         }
                     } catch (NumberFormatException ignored) {
@@ -193,17 +214,16 @@ public class ChatService {
                 }
             }
         }
-        return ids.size() > MAX_CARDS ? ids.subList(0, MAX_CARDS) : ids;
+        return ids;
     }
 
     private List<ProductCard> toCards(List<Long> ids) {
         if (ids.isEmpty()) {
             return List.of();
         }
-        Map<Long, Product> byId = new LinkedHashMap<>();
-        productRepository.findAllActive().stream().filter(p -> ids.contains(p.getId()))
-                .forEach(p -> byId.put(p.getId(), p));
-        return ids.stream().map(byId::get).filter(p -> p != null).map(ChatService::card).toList();
+        Map<Long, Product> byId = productRepository.findActiveInStockByIds(ids).stream()
+                .collect(Collectors.toMap(Product::getId, p -> p));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).map(ChatService::card).toList();
     }
 
     private static ProductCard card(Product p) {
@@ -212,7 +232,7 @@ public class ChatService {
 
     // ------------------------------------------------------------ Fallback
     private ChatReply answerWithKeywords(String conversationId, String message) {
-        var result = KeywordSearch.search(message, productRepository.findAllActive(), MAX_CARDS);
+        var result = KeywordSearch.search(message, productRepository.findAllActiveInStock(), MAX_CARDS);
         String text;
         if (result.greeting()) {
             text = "Xin chào! Mình là trợ lý của cửa hàng văn phòng phẩm. Bạn đang cần tìm bút, vở, giấy hay dụng cụ văn phòng? "
