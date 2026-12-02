@@ -67,6 +67,7 @@ public class DashboardService {
                 users.countByRole(Role.CUSTOMER),
                 totalOrders,
                 byStatus.getOrDefault(OrderStatus.PENDING, 0L),
+                orders.countAwaitingApproval(),
                 orders.sumTotalByStatus(OrderStatus.COMPLETED),
                 revenueLast7Days(),
                 ordersByStatus,

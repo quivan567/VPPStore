@@ -13,7 +13,7 @@ export default function ProtectedRoute({ roles }) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
-  if (loading) return <Spinner className="min-h-screen" label="Đang kiểm tra phiên đăng nhập..." />
+  if (loading) return <Spinner className="min-h-[40dvh]" label="Đang kiểm tra phiên đăng nhập…" />
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />
   if (roles && !roles.includes(user.role)) return <ForbiddenPage />
   return <Outlet />
@@ -22,7 +22,17 @@ export default function ProtectedRoute({ roles }) {
 /** Trang chi danh cho khach chua dang nhap (login/register): da dang nhap thi chuyen huong. */
 export function GuestRoute() {
   const { user, loading } = useAuth()
-  if (loading) return <Spinner className="min-h-screen" />
-  if (user) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/'} replace />
+  const { state } = useLocation()
+  if (loading) return <Spinner className="min-h-[40dvh]" />
+  if (user) {
+    const from = state?.from
+    const isAdmin = user.role === 'ADMIN'
+    const isAdminPath = /^\/admin(?:\/|$)/i.test(from?.pathname ?? '')
+    const isInternalPath = typeof from?.pathname === 'string' && /^\/(?![\/\\])/.test(from.pathname)
+    const target = isInternalPath && isAdmin === isAdminPath
+      ? { pathname: from.pathname, search: from.search, hash: from.hash }
+      : isAdmin ? '/admin' : '/'
+    return <Navigate to={target} replace />
+  }
   return <Outlet />
 }

@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowDownWideNarrow, ChevronDown, ChevronRight, PackageSearch, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDownWideNarrow, ChevronDown, ChevronRight, Loader2, PackageSearch, SlidersHorizontal, X } from 'lucide-react'
 import { catalogApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import ProductCard from '../../components/ProductCard'
 import ProductGridSkeleton from '../../components/ProductGridSkeleton'
-import { EmptyState, ErrorState, Pagination } from '../../components/ui'
+import { EmptyState, ErrorState, Pagination, useDebounce } from '../../components/ui'
 import { trackEvent } from '../../utils/tracking'
 import { PROMOTION_TITLE, storeCategoryName } from '../../utils/constants'
 
 const PAGE_SIZE = 12
 const GRID = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4'
-const CATALOG_COLUMNS = 'grid min-w-0 items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-5'
+const CATALOG_COLUMNS = 'grid min-w-0 gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-5'
 const SORTS = [
   { value: 'newest', label: 'Mới nhất' },
   { value: 'oldest', label: 'Cũ nhất' },
@@ -28,6 +28,10 @@ const PRICES = [
   { minPrice: '50000', maxPrice: '99999', label: '50.000–99.999 ₫' },
   { minPrice: '100000', maxPrice: '', label: 'Từ 100.000 ₫' },
 ]
+
+const ProductGrid = memo(function ProductGrid({ items }) {
+  return <div className={GRID}>{items.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+})
 
 function SortSelect({ value, onChange }) {
   return (
@@ -65,7 +69,7 @@ function FilterGroup({ label, children }) {
 
 function FilterOption({ label, name, type = 'radio', checked, onChange }) {
   return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-slate-700 hover:bg-slate-50 has-checked:bg-blue-50 has-checked:font-medium has-checked:text-ink">
+    <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-slate-700 hover:bg-slate-50 has-checked:bg-blue-50 has-checked:text-ink">
       <input type={type} name={name} checked={checked} onChange={onChange} className="size-4 shrink-0 accent-ink" />
       <span className="wrap-anywhere">{label}</span>
     </label>
@@ -75,6 +79,9 @@ function FilterOption({ label, name, type = 'radio', checked, onChange }) {
 export default function ProductListPage() {
   const [params, setParams] = useSearchParams()
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [catalogMinHeight, setCatalogMinHeight] = useState(0)
+  const catalogRef = useRef(null)
+  const resultsRef = useRef(null)
   const q = params.get('q') ?? ''
   const categoryId = params.get('categoryId') ?? ''
   const productType = params.get('productType') ?? ''
@@ -91,20 +98,39 @@ export default function ProductListPage() {
   const activeFilterCount = Number(isPriceFiltered) + Number(inStock) + brandValues.length
 
   const cats = useAsync(() => catalogApi.categories(), [])
-  const classifications = useAsync(() => catalogApi.classifications(onSale ? { onSale } : undefined), [onSale])
-  const { data, loading, error, reload } = useAsync(
-    () => catalogApi.products({
+  const classifications = useAsync((signal) => catalogApi.classifications(onSale ? { onSale } : undefined, signal), [onSale])
+  const { data, loading, pending, error, reload } = useAsync(
+    (signal) => catalogApi.products({
       q, categoryId: categoryId || undefined, minPrice: minPrice || undefined,
       productType: productType || undefined, brand: brandValues.length ? brandValues : undefined,
       maxPrice: maxPrice || undefined, inStock: inStock || undefined,
       onSale: onSale || undefined, sort, page, size: PAGE_SIZE,
-    }),
+    }, signal),
     [q, categoryId, productType, JSON.stringify(brandValues), minPrice, maxPrice, inStock, onSale, sort, page],
+    { debounceMs: 120 },
   )
+  const isLoading = loading || pending
+  const showUpdating = useDebounce(isLoading && data !== null, 160) && isLoading && data !== null
+
+  useLayoutEffect(() => {
+    setCatalogMinHeight(0)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [categoryId, productType, q, onSale])
+
+  useLayoutEffect(() => {
+    const top = catalogRef.current?.getBoundingClientRect().top
+    // A short result set must leave enough space to keep the filter in view.
+    if (top < 0) setCatalogMinHeight(Math.ceil(window.innerHeight - top))
+  }, [minPrice, maxPrice])
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [page, categoryId, productType, q, onSale])
+    if (!catalogMinHeight) return
+    const releaseHeight = () => {
+      if (catalogRef.current?.getBoundingClientRect().top >= 0) setCatalogMinHeight(0)
+    }
+    window.addEventListener('scroll', releaseHeight, { passive: true })
+    return () => window.removeEventListener('scroll', releaseHeight)
+  }, [catalogMinHeight])
 
   useEffect(() => {
     if (q) trackEvent('search_results', { term: q })
@@ -120,7 +146,14 @@ export default function ProductListPage() {
       else next.set(key, String(value))
     })
     if (!('page' in patch)) next.delete('page')
-    setParams(next)
+    setParams(next, { preventScrollReset: true })
+  }
+
+  const changePage = (nextPage) => {
+    if (isLoading || error) return
+    setCatalogMinHeight(0)
+    update({ page: nextPage })
+    resultsRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }
 
   const activeCat = (cats.data ?? []).find((category) => String(category.id) === categoryId)
@@ -157,18 +190,25 @@ export default function ProductListPage() {
       <div className="mb-4 min-w-0">
         <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink sm:text-3xl">{title}</h1>
         <p className="mt-1 wrap-anywhere text-sm text-slate-600" aria-live="polite">
-          {loading ? 'Đang tải sản phẩm…' : error ? 'Không tải được sản phẩm' : <strong className="font-semibold text-slate-800">{data?.totalElements ?? 0} sản phẩm</strong>}
+          {data
+            ? <strong className="font-semibold text-slate-800">{data.totalElements} sản phẩm</strong>
+            : isLoading ? 'Đang tải sản phẩm…' : 'Không tải được sản phẩm'}
           {q && <> cho “{q}”</>}
+          {showUpdating && (
+            <span className="ml-2 inline-flex items-center gap-1 align-middle text-xs text-slate-600">
+              <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" /> Đang lọc…
+            </span>
+          )}
         </p>
       </div>
 
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="hidden items-center gap-2 text-sm font-semibold text-ink lg:flex">
+      <div className={`${CATALOG_COLUMNS} mb-3 grid-cols-[auto_minmax(0,1fr)] items-center`}>
+        <h2 className="hidden shrink-0 items-center gap-2 text-sm font-semibold text-ink lg:flex">
           <SlidersHorizontal size={16} aria-hidden="true" /> Bộ lọc
         </h2>
         <button
           type="button"
-          className="btn-secondary min-h-10 justify-between px-2.5 lg:hidden"
+          className="btn-secondary min-h-10 shrink-0 justify-between px-2.5 lg:hidden"
           aria-expanded={filtersOpen}
           aria-controls="catalog-filters"
           onClick={() => setFiltersOpen((open) => !open)}
@@ -178,39 +218,43 @@ export default function ProductListPage() {
           </span>
           <ChevronDown size={14} className={filtersOpen ? 'rotate-180' : ''} aria-hidden="true" />
         </button>
-        <SortSelect value={sort} onChange={(value) => update({ sort: value })} />
+        <div className="flex min-w-0 items-center justify-end gap-3">
+          {activeFilterCount > 0 && (
+            <div className="hidden h-10 min-w-0 flex-1 items-center gap-2 overflow-x-auto px-0.5 [scrollbar-width:none] sm:flex" aria-label="Bộ lọc đang áp dụng" role="group">
+              {isPriceFiltered && (
+                <button type="button" className="catalog-chip shrink-0 whitespace-nowrap" aria-label="Xóa bộ lọc khoảng giá" onClick={() => update({ minPrice: '', maxPrice: '' })}>
+                  {activePrice?.label ?? 'Giá tùy chỉnh'} <X size={14} className="shrink-0" aria-hidden="true" />
+                </button>
+              )}
+              {inStock && (
+                <button type="button" className="catalog-chip shrink-0 whitespace-nowrap" aria-label="Xóa bộ lọc còn hàng" onClick={() => update({ inStock: '' })}>
+                  Còn hàng <X size={14} className="shrink-0" aria-hidden="true" />
+                </button>
+              )}
+              {brandValues.map((brand) => (
+                <button key={brand} type="button" className="catalog-chip shrink-0 whitespace-nowrap" aria-label={`Bỏ nhãn hàng ${brand}`} onClick={() => update({ brand: brandValues.filter((value) => value !== brand) })}>
+                  {brand} <X size={14} className="shrink-0" aria-hidden="true" />
+                </button>
+              ))}
+              <button type="button" className="min-h-8 shrink-0 whitespace-nowrap rounded-md px-2 text-sm font-semibold text-ink hover:underline" onClick={clearFilters}>
+                Xóa bộ lọc
+              </button>
+            </div>
+          )}
+          <SortSelect value={sort} onChange={(value) => update({ sort: value })} />
+        </div>
       </div>
 
-      {activeFilterCount > 0 && (
-        <div className={`${CATALOG_COLUMNS} mb-3 sm:mb-4`}>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:col-start-2" aria-label="Bộ lọc đang áp dụng" role="group">
-            {isPriceFiltered && (
-              <button type="button" className="catalog-chip" aria-label="Xóa bộ lọc khoảng giá" onClick={() => update({ minPrice: '', maxPrice: '' })}>
-                {activePrice?.label ?? 'Giá tùy chỉnh'} <X size={14} className="shrink-0" aria-hidden="true" />
-              </button>
-            )}
-            {inStock && (
-              <button type="button" className="catalog-chip" aria-label="Xóa bộ lọc còn hàng" onClick={() => update({ inStock: '' })}>
-                Còn hàng <X size={14} className="shrink-0" aria-hidden="true" />
-              </button>
-            )}
-            {brandValues.map((brand) => (
-              <button key={brand} type="button" className="catalog-chip" aria-label={`Bỏ nhãn hàng ${brand}`} onClick={() => update({ brand: brandValues.filter((value) => value !== brand) })}>
-                {brand} <X size={14} className="shrink-0" aria-hidden="true" />
-              </button>
-            ))}
-            <button type="button" className="min-h-8 rounded-md px-2 text-sm font-semibold text-ink hover:underline" onClick={clearFilters}>
-              Xóa bộ lọc
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className={CATALOG_COLUMNS}>
+      <div
+        ref={catalogRef}
+        className={`${CATALOG_COLUMNS} items-start`}
+        data-catalog-keep-position={catalogMinHeight > 0 ? '' : undefined}
+        style={catalogMinHeight ? { minHeight: catalogMinHeight } : undefined}
+      >
         <aside
           id="catalog-filters"
           aria-label="Lọc sản phẩm"
-          className={`min-w-0 lg:sticky lg:top-[var(--store-header-clearance)] lg:block lg:max-h-[calc(100dvh-var(--store-header-clearance)-1rem)] lg:overflow-y-auto ${filtersOpen ? '' : 'hidden'}`}
+          className={`min-w-0 lg:sticky lg:top-[var(--store-header-clearance)] lg:block lg:max-h-[calc(100dvh-var(--store-header-clearance)-1rem)] lg:overflow-y-auto lg:[scrollbar-gutter:stable] ${filtersOpen ? '' : 'hidden'}`}
         >
           <div className="space-y-3">
             {brands.length > 0 && (
@@ -236,13 +280,20 @@ export default function ProductListPage() {
             <FilterGroup label="Tình trạng hàng">
               <FilterOption type="checkbox" label="Chỉ hiện sản phẩm còn hàng" checked={inStock} onChange={(event) => update({ inStock: event.target.checked ? 'true' : '' })} />
             </FilterGroup>
+            {activeFilterCount > 0 && <button type="button" className="btn-secondary w-full sm:hidden" onClick={clearFilters}>Xóa bộ lọc</button>}
           </div>
         </aside>
 
-        <section className="min-w-0" aria-label="Danh sách sản phẩm" aria-busy={loading}>
-          {loading ? (
+        <section ref={resultsRef} className="min-w-0 scroll-mt-[var(--store-header-clearance)] [overflow-anchor:none]" aria-label="Danh sách sản phẩm" aria-busy={isLoading}>
+          {data && error && !isLoading && (
+            <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <p>Chưa cập nhật được kết quả. Đang hiển thị danh sách trước đó.</p>
+              <button type="button" className="btn-secondary btn-sm" onClick={reload}>Thử lại</button>
+            </div>
+          )}
+          {!data && isLoading ? (
             <ProductGridSkeleton count={PAGE_SIZE} className={GRID} />
-          ) : error ? (
+          ) : !data && error ? (
             <ErrorState message={error} onRetry={reload} />
           ) : items.length === 0 ? (
             <div className="card">
@@ -261,8 +312,8 @@ export default function ProductListPage() {
             </div>
           ) : (
             <>
-              <div className={GRID}>{items.map((product) => <ProductCard key={product.id} product={product} />)}</div>
-              <Pagination page={data.page} totalPages={data.totalPages} onChange={(next) => update({ page: next })} />
+              <ProductGrid items={items} />
+              <Pagination page={data.page} totalPages={data.totalPages} onChange={changePage} />
             </>
           )}
         </section>

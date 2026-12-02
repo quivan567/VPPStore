@@ -19,9 +19,12 @@ import com.stationery.shop.payment.VnPayProperties;
 import com.stationery.shop.repository.OrderRepository;
 import com.stationery.shop.repository.OrderStatusLogRepository;
 import com.stationery.shop.repository.ProductRepository;
+import com.stationery.shop.repository.ProductRepository.ProductPrice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -91,6 +94,27 @@ class OrderServiceTest {
     }
 
     // ===================== Checkout =====================
+
+    @Test
+    void yeuCauXacNhanLaiNeuGiaKhuyenMaiDaThayDoi() {
+        ProductPrice livePrice = new ProductPrice() {
+            public Long getProductId() { return 1L; }
+            public BigDecimal getEffectivePrice() { return new BigDecimal("8000"); }
+        };
+        when(currentUser.requireEntity()).thenReturn(user);
+        when(cartService.getCart(null)).thenReturn(cart(cartItem(1L, 1, "6000")));
+        when(products.findEffectivePrices(eq(List.of(1L)), any())).thenReturn(List.of(livePrice));
+        when(products.findActiveById(1L)).thenReturn(Optional.of(product(1L, "Bút bi", "10000")));
+        when(products.decreaseStock(1L, 1)).thenReturn(1);
+
+        CheckoutRequest req = new CheckoutRequest("An", "0900000001", "1 Võ Văn Ngân", null, "COD",
+                null, new BigDecimal("6000"));
+        ApiException error = assertThrows(ApiException.class, () -> service.checkout(req, null));
+
+        assertEquals(409, error.getStatus().value());
+        assertTrue(error.getErrors().containsKey("expectedTotal"));
+        assertNoSideEffectsAfterFailure();
+    }
 
     @Test
     void s1_gioRongThi400VaKhongTruKho() {
@@ -410,6 +434,48 @@ class OrderServiceTest {
         // then
         assertEquals(12L, dto.id());
         assertEquals(1, dto.items().size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"COD, UNPAID", "VNPAY, UNPAID", "VNPAY, PAID"})
+    void khachHuyDonChoXacNhanChiHoanKhoVaMaMotLan(String method, PaymentStatus paymentStatus) {
+        Order order = existingOrder(12L);
+        order.setPaymentMethod(method);
+        order.setPaymentStatus(paymentStatus);
+        when(currentUser.requireId()).thenReturn(USER_ID);
+        when(orders.findForUpdateByIdAndUserId(12L, USER_ID)).thenReturn(Optional.of(order));
+
+        OrderDto cancelled = service.cancelMyOrder(12L);
+        OrderDto retried = service.cancelMyOrder(12L);
+
+        assertEquals(OrderStatus.CANCELLED, cancelled.orderStatus());
+        assertEquals(OrderStatus.CANCELLED, retried.orderStatus());
+        assertEquals(paymentStatus, cancelled.paymentStatus());
+        assertNull(cancelled.paymentDeadline());
+        verify(products).increaseStock(1L, 1);
+        verify(coupons).releaseForOrder(order);
+        var captor = ArgumentCaptor.forClass(OrderStatusLog.class);
+        verify(statusLogs).save(captor.capture());
+        OrderStatusLog entry = captor.getValue();
+        assertEquals(OrderStatus.PENDING, entry.getFromStatus());
+        assertEquals(OrderStatus.CANCELLED, entry.getToStatus());
+        assertSame(user, entry.getChangedBy());
+        assertEquals(paymentStatus == PaymentStatus.PAID, entry.getCustomerMessage().contains("hoàn tiền"));
+        verify(notifications).notifyOrderStatus(order, OrderStatus.CANCELLED, entry.getCustomerMessage());
+    }
+
+    @Test
+    void khachKhongHuyDuocDonDaXacNhanHoacCuaNguoiKhac() {
+        Order order = existingOrder(12L);
+        order.setOrderStatus(OrderStatus.CONFIRMED);
+        when(currentUser.requireId()).thenReturn(USER_ID);
+        when(orders.findForUpdateByIdAndUserId(12L, USER_ID)).thenReturn(Optional.of(order));
+        when(orders.findForUpdateByIdAndUserId(13L, USER_ID)).thenReturn(Optional.empty());
+
+        assertEquals(409, assertThrows(ApiException.class, () -> service.cancelMyOrder(12L)).getStatus().value());
+        assertEquals(404, assertThrows(ApiException.class, () -> service.cancelMyOrder(13L)).getStatus().value());
+        assertEquals(OrderStatus.CONFIRMED, order.getOrderStatus());
+        verifyNoInteractions(products, coupons, statusLogs, notifications);
     }
 
     // ===================== Helper =====================

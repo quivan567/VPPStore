@@ -18,7 +18,8 @@ public final class DashboardDtos {
     }
 
     public record DashboardResponse(long totalProducts, long totalCategories, long totalUsers, long totalOrders,
-                                    long pendingOrders, BigDecimal revenue, List<DailyRevenue> revenueLast7Days,
+                                    long pendingOrders, long awaitingApprovalOrders, BigDecimal revenue,
+                                    List<DailyRevenue> revenueLast7Days,
                                     Map<String, Long> ordersByStatus, List<ProductDto> lowStockProducts,
                                     List<OrderDto> recentOrders) {
     }

@@ -4,6 +4,8 @@ import { adminApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import { ErrorState, OrderStatusBadge, PageHeader, Spinner } from '../../components/ui'
 import { ORDER_STATUS } from '../../utils/constants'
+import { customerOrderStage } from '../../utils/customerOrder'
+import { useAdminOrderRefresh } from './useAdminOrderRefresh'
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format'
 
 function Stat({ icon: Icon, label, value, tone, to }) {
@@ -30,6 +32,7 @@ function Stat({ icon: Icon, label, value, tone, to }) {
 
 export default function DashboardPage() {
   const { data: d, loading, error, reload } = useAsync(() => adminApi.dashboard(), [])
+  useAdminOrderRefresh(reload, true)
 
   if (loading) return <Spinner className="py-24" label="Đang tải số liệu..." />
   if (error || !d) return <ErrorState message={error} onRetry={reload} />
@@ -48,7 +51,7 @@ export default function DashboardPage() {
         <Stat icon={Tags} label="Loại sản phẩm" value={d.totalCategories} tone="violet" to="/admin/categories" />
         <Stat icon={Users} label="Khách hàng" value={d.totalUsers} tone="emerald" to="/admin/users" />
         <Stat icon={ClipboardList} label="Tổng đơn hàng" value={d.totalOrders} tone="indigo" to="/admin/orders" />
-        <Stat icon={Clock} label="Đơn chờ xác nhận" value={d.pendingOrders} tone="amber" to="/admin/orders" />
+        <Stat icon={Clock} label="Đơn cần duyệt" value={d.awaitingApprovalOrders} tone="amber" to="/admin/orders?awaitingApproval=true" />
         <Stat icon={Wallet} label="Doanh thu (đơn hoàn thành)" value={formatMoney(d.revenue)} tone="rose" to="/admin/orders" />
       </div>
 
@@ -79,7 +82,7 @@ export default function DashboardPage() {
               return (
                 <li key={key}>
                   <div className="mb-1 flex justify-between text-sm">
-                    <span className="text-slate-600">{s.label}</span>
+                    <span className="text-slate-600">{key === 'PENDING' ? 'Đơn mới' : s.label}</span>
                     <span className="font-semibold">{count}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -108,7 +111,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-bold text-red-600">{formatMoney(o.totalAmount)}</p>
-                    <OrderStatusBadge status={o.orderStatus} />
+                    <OrderStatusBadge status={o.orderStatus} awaitingPayment={customerOrderStage(o) === 'WAITING_PAYMENT'} />
                   </div>
                 </Link>
               </li>

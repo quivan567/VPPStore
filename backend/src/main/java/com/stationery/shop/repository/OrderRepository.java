@@ -25,6 +25,11 @@ import java.util.Optional;
  */
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
+    String AWAITING_APPROVAL = """
+            (o.orderStatus = com.stationery.shop.entity.OrderStatus.PENDING
+              and (o.paymentMethod = 'COD' or o.paymentStatus = com.stationery.shop.entity.PaymentStatus.PAID))
+            """;
+
     /** Admin xoa tai khoan: da co don hang thi khong cho xoa (409). */
     boolean existsByUserId(Long userId);
 
@@ -47,6 +52,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     long countByOrderDateGreaterThanEqual(LocalDateTime from);
 
     long countByOrderStatusAndOrderDateGreaterThanEqual(OrderStatus status, LocalDateTime from);
+
+    @Query("select count(o) from Order o where " + AWAITING_APPROVAL)
+    long countAwaitingApproval();
 
     /** [orderDate, totalAmount] cua cac don tu moc 'from' tro di, tru don da huy - dung tinh doanh thu theo ngay. */
     @Query("select o.orderDate, o.totalAmount from Order o where o.orderDate >= :from and o.orderStatus <> :excluded")
@@ -78,6 +86,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             select o from Order o join o.user u
             where (:status is null or o.orderStatus = :status)
               and (:paymentStatus is null or o.paymentStatus = :paymentStatus)
+              and (:awaitingApproval = false or """ + AWAITING_APPROVAL + """
+              )
               and (:from is null or o.orderDate >= :from)
               and (:to is null or o.orderDate <= :to)
               and (:q = '' or lower(o.orderCode) like lower(concat('%', :q, '%'))
@@ -90,6 +100,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> searchAdmin(@Param("q") String q,
                             @Param("status") OrderStatus status,
                             @Param("paymentStatus") PaymentStatus paymentStatus,
+                            @Param("awaitingApproval") boolean awaitingApproval,
                             @Param("from") LocalDateTime from,
                             @Param("to") LocalDateTime to,
                             Pageable pageable);
@@ -98,6 +109,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")
     Optional<Order> findForUpdateById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id and o.user.id = :userId")
+    Optional<Order> findForUpdateByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 
     /** Id cac don dang cho thanh toan online qua han (job tu huy + hoan kho). */
     @Query("""

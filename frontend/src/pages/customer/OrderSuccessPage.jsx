@@ -2,9 +2,10 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Package, XCircle } from 'lucide-react'
 import { orderApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
-import { ErrorState, OrderStatusBadge, PaymentBadge, Spinner } from '../../components/ui'
+import { ErrorState, PaymentBadge, Spinner } from '../../components/ui'
 import { formatDateTime, formatMoney } from '../../utils/format'
 import { PAYMENT_METHOD } from '../../utils/constants'
+import { CUSTOMER_ORDER_STAGES, customerOrderStage } from '../../utils/customerOrder'
 
 export default function OrderSuccessPage() {
   const { id } = useParams()
@@ -16,6 +17,8 @@ export default function OrderSuccessPage() {
   if (error || !data) return <ErrorState message={error} onRetry={reload} />
   const order = data
   const cancelled = order.orderStatus === 'CANCELLED'
+  const stage = customerOrderStage(order)
+  const status = CUSTOMER_ORDER_STAGES[stage]
   const StatusIcon = cancelled ? XCircle : CheckCircle2
 
   return (
@@ -28,11 +31,15 @@ export default function OrderSuccessPage() {
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{cancelled ? 'Đơn hàng đã hủy' : 'Đặt hàng thành công!'}</h1>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              {order.orderStatus === 'PENDING' ? 'Cửa hàng đã nhận đơn. Bạn có thể theo dõi tiến độ xác nhận và giao hàng.' : 'Xem chi tiết đơn hàng và trạng thái thanh toán bên dưới.'}
+              {stage === 'WAITING_PAYMENT' ? 'Hoàn tất thanh toán để cửa hàng xác nhận đơn.'
+                : stage === 'PENDING' ? 'Cửa hàng đã nhận đơn. Bạn có thể theo dõi tiến độ xác nhận và giao hàng.'
+                  : 'Xem chi tiết đơn hàng và trạng thái thanh toán bên dưới.'}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="rounded-lg bg-white px-3 py-1 text-sm text-ink">Mã đơn <strong>{order.orderCode}</strong></span>
-              <OrderStatusBadge status={order.orderStatus} />
+              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status?.style ?? 'bg-slate-100 text-slate-700'}`}>
+                {status?.label ?? 'Đang cập nhật'}
+              </span>
             </div>
           </div>
         </div>

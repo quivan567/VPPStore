@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Loader2, ShoppingBag, ShoppingCart } from 'lucide-react'
+import { CalendarClock, ChevronRight, Loader2, ShoppingBag, ShoppingCart } from 'lucide-react'
 import { catalogApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import { useCart } from '../../context/CartContext'
@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, QuantityInput } from '../../components/ui'
 import ProductPrice from '../../components/ProductPrice'
 import { trackEvent } from '../../utils/tracking'
 import { storeCategoryName } from '../../utils/constants'
+import { formatPromotionTime } from '../../utils/promotionPricing'
 
 const RELATED_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'
 
@@ -29,12 +30,29 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     setQty(1)
-    window.scrollTo({ top: 0 })
   }, [id])
 
+  const productId = product?.id
+  const productName = product?.name
+  const promotionEndsAt = product?.promotion?.endsAt
   useEffect(() => {
-    if (product) trackEvent('view_product', { productId: product.id, name: product.name })
-  }, [product])
+    if (productId != null) trackEvent('view_product', { productId, name: productName })
+  }, [productId, productName])
+
+  useEffect(() => {
+    if (!promotionEndsAt) return
+    let timer
+    const refreshAtEnd = () => {
+      const remaining = Date.parse(promotionEndsAt) - Date.now()
+      if (remaining <= 0) {
+        reload({ quiet: true })
+      } else {
+        timer = window.setTimeout(refreshAtEnd, Math.min(remaining + 250, 2147483647))
+      }
+    }
+    refreshAtEnd()
+    return () => window.clearTimeout(timer)
+  }, [promotionEndsAt, reload])
 
   if (loading) {
     return (
@@ -124,6 +142,15 @@ export default function ProductDetailPage() {
 
           <div className="mt-4">
             <ProductPrice price={product.price} originalPrice={product.originalPrice} large />
+            {promotionEndsAt && (
+              <div className="mt-2 flex items-start gap-2 text-sm text-slate-700">
+                <CalendarClock size={16} className="mt-0.5 shrink-0 text-ink" aria-hidden="true" />
+                <p className="min-w-0 break-words">
+                  <strong className="text-ink">{product.promotion.name}</strong>
+                  {' · Ưu đãi đến '}<time dateTime={promotionEndsAt}>{formatPromotionTime(promotionEndsAt)}</time>
+                </p>
+              </div>
+            )}
           </div>
 
           <p className="mt-3 text-sm">

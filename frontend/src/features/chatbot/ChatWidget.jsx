@@ -194,7 +194,7 @@ export default function ChatWidget({ footerRef }) {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [status, setStatus] = useState(null) // ai | fallback | offline | null
-  const bottomRef = useRef(null)
+  const messagesRef = useRef(null)
   const inputRef = useRef(null)
   const launcherRef = useRef(null)
 
@@ -243,13 +243,16 @@ export default function ChatWidget({ footerRef }) {
       .status()
       .then((s) => setStatus(s.aiConfigured && s.ready ? 'ai' : 'fallback'))
       .catch(() => setStatus('offline'))
+    if (!window.matchMedia('(pointer: fine)').matches) return
     const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 150)
     return () => window.clearTimeout(timer)
   }, [open])
 
   useEffect(() => {
+    const thread = messagesRef.current
+    if (!thread) return
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-    bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
+    thread.scrollTo({ top: thread.scrollHeight, behavior })
   }, [messages, sending, open])
 
   const push = useCallback((msg) => setChat((c) => ({ ...c, messages: [...c.messages, { id: newId(), ...msg }] })), [])
@@ -282,7 +285,9 @@ export default function ChatWidget({ footerRef }) {
         }
       } finally {
         setSending(false)
-        setTimeout(() => inputRef.current?.focus(), 50)
+        if (window.matchMedia('(pointer: fine)').matches) {
+          inputRef.current?.focus({ preventScroll: true })
+        }
       }
     },
     [conversationId, push, sending],
@@ -325,12 +330,12 @@ export default function ChatWidget({ footerRef }) {
             </button>
           </header>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 px-3 py-4 sm:px-5" aria-live="polite">
+          <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 px-3 py-4 [scrollbar-gutter:stable] sm:px-5" aria-live="polite">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[88%] ${m.role === 'user' ? '' : 'w-full'}`}>
                   <div
-                    className={`inline-block rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`inline-block max-w-full wrap-anywhere rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                       m.role === 'user' ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800'
                     }`}
                   >
@@ -359,7 +364,6 @@ export default function ChatWidget({ footerRef }) {
                 </div>
               </div>
             )}
-            <div ref={bottomRef} />
           </div>
 
           <form

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import AuthShell from './AuthShell'
@@ -10,7 +10,6 @@ import { EMAIL_RE } from '../../utils/format'
 
 export default function LoginPage() {
   const { login } = useAuth()
-  const navigate = useNavigate()
   const location = useLocation()
   const [form, setForm] = useState({ email: location.state?.email ?? '', password: '' })
   const [errors, setErrors] = useState({})
@@ -18,7 +17,6 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  const from = location.state?.from?.pathname
   const notice = location.state?.message
 
   const set = (k) => (e) => {
@@ -33,12 +31,6 @@ export default function LoginPage() {
     try {
       const user = await login(email, password)
       toast.success(`Xin chào, ${user.fullName}!`)
-      // Dieu huong theo vai tro: Admin -> khu quan tri, Customer -> trang truoc do / trang chu
-      if (user.role === 'ADMIN') {
-        navigate(from && from.startsWith('/admin') ? from : '/admin', { replace: true })
-      } else {
-        navigate(from && !from.startsWith('/admin') ? from : '/', { replace: true })
-      }
     } catch (e) {
       setServerError(errorMessage(e))
     } finally {

@@ -65,7 +65,7 @@ export default function CartPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="store-summary-grid">
         <div className="card h-fit divide-y divide-slate-100">
           {cart.items.map((item) => (
             <div key={item.productId} className="flex gap-3 p-4 sm:gap-4">

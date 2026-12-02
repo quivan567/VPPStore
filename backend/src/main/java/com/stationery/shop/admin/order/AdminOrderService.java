@@ -70,12 +70,13 @@ public class AdminOrderService {
 
     @Transactional(readOnly = true)
     public PageResponse<OrderDto> list(String q, OrderStatus status, PaymentStatus paymentStatus,
-                                       LocalDate fromDate, LocalDate toDate, String sort, int page, int size) {
+                                       boolean awaitingApproval, LocalDate fromDate, LocalDate toDate,
+                                       String sort, int page, int size) {
         String query = q == null ? "" : q.trim();
         LocalDateTime from = fromDate == null ? null : fromDate.atStartOfDay();
         LocalDateTime to = toDate == null ? null : toDate.atTime(LocalTime.MAX);
         Sort orderSort = resolveSort(sort);
-        var result = orders.searchAdmin(query, status, paymentStatus, from, to,
+        var result = orders.searchAdmin(query, status, paymentStatus, awaitingApproval, from, to,
                 PageRequest.of(Math.max(page, 0), clampSize(size), orderSort));
         return PageResponse.of(result, o -> OrderDto.summary(o, true));
     }
@@ -120,7 +121,7 @@ public class AdminOrderService {
                 orders.countByOrderStatusAndOrderDateGreaterThanEqual(OrderStatus.COMPLETED, prevFrom) - curCompleted);
 
         return new OrderStatsResponse(
-                total, pending, processing, completed, cancelled,
+                total, pending, orders.countAwaitingApproval(), processing, completed, cancelled,
                 pctChange(curTotal, prevTotal),
                 pctChange(curPending, prevPending),
                 pctChange(curProcessing, prevProcessing),
@@ -234,8 +235,8 @@ public class AdminOrderService {
 
     private static String label(OrderStatus s) {
         return switch (s) {
-            case PENDING -> "Chờ xác nhận";
-            case CONFIRMED -> "Đã xác nhận";
+            case PENDING -> "Chờ duyệt";
+            case CONFIRMED -> "Đang chuẩn bị hàng";
             case SHIPPING -> "Đang giao hàng";
             case COMPLETED -> "Đã hoàn thành";
             case CANCELLED -> "Đã hủy";

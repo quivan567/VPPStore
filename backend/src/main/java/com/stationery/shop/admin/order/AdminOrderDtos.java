@@ -28,6 +28,7 @@ public final class AdminOrderDtos {
     public record OrderStatsResponse(
             long totalOrders,
             long pendingOrders,
+            long awaitingApprovalOrders,
             long processingOrders,
             long completedOrders,
             long cancelledOrders,

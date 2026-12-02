@@ -1,16 +1,16 @@
 // Trang thai don hang - PHAI khop voi enum OrderStatus o backend
 export const ORDER_STATUS = {
   PENDING: {
-    label: 'Chờ xác nhận',
+    label: 'Chờ duyệt',
     badge: 'bg-amber-100 text-amber-800 ring-amber-200',
     timelineTitle: 'Đặt hàng thành công',
-    timelineDesc: 'Khách đã đặt hàng. Đơn đang chờ admin xác nhận.',
+    timelineDesc: 'Khách đã đặt hàng. Đơn sẽ được chuẩn bị sau khi admin duyệt.',
   },
   CONFIRMED: {
-    label: 'Đã xác nhận',
+    label: 'Đang chuẩn bị hàng',
     badge: 'bg-blue-100 text-blue-800 ring-blue-200',
-    timelineTitle: 'Đơn hàng đã được xác nhận',
-    timelineDesc: 'Admin đã xác nhận đơn. Cửa hàng bắt đầu chuẩn bị hàng.',
+    timelineTitle: 'Đơn hàng đã được duyệt',
+    timelineDesc: 'Admin đã duyệt đơn. Cửa hàng bắt đầu chuẩn bị hàng.',
   },
   SHIPPING: {
     label: 'Đang giao hàng',
@@ -49,6 +49,13 @@ export const ORDER_TRANSITIONS = {
   SHIPPING: ['COMPLETED', 'CANCELLED'],
   COMPLETED: [],
   CANCELLED: [],
+}
+
+export function availableOrderTransitions(order) {
+  const transitions = ORDER_TRANSITIONS[order.orderStatus] ?? []
+  return order.paymentMethod === 'COD' || order.paymentStatus === 'PAID'
+    ? transitions
+    : transitions.filter((status) => status === 'CANCELLED')
 }
 
 // Cac buoc hien thi o thanh theo doi don hang (khong gom CANCELLED)

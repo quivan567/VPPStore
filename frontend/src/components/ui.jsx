@@ -40,7 +40,8 @@ export function ErrorState({ message, onRetry }) {
 
 const badgeBase = 'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
 
-export function OrderStatusBadge({ status }) {
+export function OrderStatusBadge({ status, awaitingPayment = false }) {
+  if (awaitingPayment) return <span className={`${badgeBase} ${ORDER_STATUS.PENDING.badge}`}>Chờ thanh toán</span>
   const s = ORDER_STATUS[status] ?? { label: status, badge: 'bg-slate-100 text-slate-700 ring-slate-200' }
   return <span className={`${badgeBase} ${s.badge}`}>{s.label}</span>
 }

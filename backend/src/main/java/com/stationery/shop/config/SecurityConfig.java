@@ -51,7 +51,7 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/users/me", "/api/orders/**", "/api/notifications/**",
+                        .requestMatchers("/api/users/me", "/api/users/me/avatar", "/api/orders/**", "/api/notifications/**",
                                 "/api/coupons/**", "/api/auth/me", "/api/cart/**",
                                 "/api/payments/vnpay/create").authenticated()
                         // SockJS handshake: can session dang nhap (cookie JSESSIONID)

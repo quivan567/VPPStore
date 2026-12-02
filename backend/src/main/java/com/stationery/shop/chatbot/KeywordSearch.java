@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,7 +37,7 @@ final class KeywordSearch {
     record Result(List<Product> products, boolean greeting) {
     }
 
-    static Result search(String message, List<Product> all, int limit) {
+    static Result search(String message, List<Product> all, int limit, Function<Product, BigDecimal> priceOf) {
         String norm = normalize(message);
         if (GREETINGS.contains(norm.trim())) {
             return new Result(List.of(), true);
@@ -55,12 +56,12 @@ final class KeywordSearch {
                 .filter(t -> t.length() >= 2 && !STOP_WORDS.contains(t)).toList();
 
         List<Scored> scored = all.stream()
-                .filter(p -> maxPrice == null || p.getPrice().compareTo(maxPrice) <= 0)
-                .filter(p -> minPrice == null || p.getPrice().compareTo(minPrice) >= 0)
+                .filter(p -> maxPrice == null || priceOf.apply(p).compareTo(maxPrice) <= 0)
+                .filter(p -> minPrice == null || priceOf.apply(p).compareTo(minPrice) >= 0)
                 .map(p -> new Scored(p, score(p, tokens, ordered)))
                 .filter(s -> tokens.isEmpty() || s.score > 0)
                 .sorted(Comparator.comparingInt((Scored s) -> s.score).reversed()
-                        .thenComparing(s -> s.product.getPrice()))
+                        .thenComparing(s -> priceOf.apply(s.product)))
                 .toList();
         // bo cac san pham diem qua thap so voi san pham tot nhat (giam ket qua "nhieu")
         int top = scored.isEmpty() ? 0 : scored.get(0).score;

@@ -12,7 +12,7 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 - Phân trang (0-based): `?page=0&size=12` → `{ content, page, size, totalElements, totalPages }`.
 - Phân quyền (BE **bắt buộc** tự kiểm tra, FE chỉ ẩn/hiện):
   - `/api/auth/**`, `GET /api/products/**`, `GET /api/categories`, `/api/cart/**`, `/api/chat/**`: công khai (cart theo Session).
-  - `/api/users/me`, `/api/orders/**`, `/api/notifications/**`: đăng nhập (CUSTOMER hoặc ADMIN).
+  - `/api/users/me`, `/api/users/me/avatar`, `/api/orders/**`, `/api/notifications/**`: đăng nhập (CUSTOMER hoặc ADMIN).
   - `/api/admin/**`: chỉ `ADMIN`.
 
 ## Đối tượng
@@ -20,7 +20,7 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 ```jsonc
 // User (KHÔNG BAO GIỜ trả password)
 { "id": 2, "fullName": "Nguyễn Văn An", "email": "an@gmail.com", "phone": "0912345678",
-  "address": "...", "role": "CUSTOMER" /* | ADMIN */, "status": true, "createdAt": "..." }
+  "address": "...", "role": "CUSTOMER" /* | ADMIN */, "status": true, "createdAt": "...", "avatarUrl": null }
 
 // Product  (imageUrl: link https://... hoặc đường dẫn nội bộ như "/products/p01.jpg"; null = FE hiện biểu tượng theo loại.
 //           Chỉ lưu CHUỖI đường dẫn, không upload file. 32 ảnh minh họa nằm ở frontend/public/products/)
@@ -54,14 +54,16 @@ bên dưới là giao diện chạy được. Kiểm tra endpoint nào còn thi�
 | GET | `/api/auth/me` | – | `{user}` | 401 nếu chưa đăng nhập (FE dùng để khôi phục phiên). |
 | GET | `/api/users/me` | – | User | |
 | PUT | `/api/users/me` | `{fullName,email,phone,address}` | User | Email mới không được trùng (409). |
+| GET | `/api/users/me/avatar` | – | `image/jpeg` | Đọc ảnh theo tài khoản đang đăng nhập. Trả 404 khi chưa có ảnh. |
+| PUT | `/api/users/me/avatar` | `multipart/form-data`, trường `file` | User | JPG/PNG tối đa 1 MB, mỗi chiều tối đa 4096 pixel. Trả về `avatarUrl` mới. |
 
 ## 2. Danh mục & sản phẩm (công khai) – ĐÃ CÓ SẴN trong backend
 
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | `/api/products?q&categoryId&productType&brand&minPrice&maxPrice&inStock&onSale&sort&page&size` | Có thể truyền nhiều tham số `brand`. Khoảng giá bao gồm hai đầu. `inStock=true` chỉ lấy sản phẩm có tồn kho lớn hơn 0. `onSale=true` chỉ lấy sản phẩm có `originalPrice` cao hơn `price`. `sort`: `newest` (mặc định), `oldest`, `price_asc`, `price_desc`, `name`, `name_desc`, `best_selling` (số lượng trong đơn đã giao). Chỉ trả sản phẩm và danh mục đang hiển thị. |
+| GET | `/api/products?q&categoryId&productType&brand&minPrice&maxPrice&inStock&onSale&sort&page&size` | Có thể truyền nhiều tham số `brand`. Khoảng giá bao gồm hai đầu. `inStock=true` chỉ lấy sản phẩm có tồn kho lớn hơn 0. `onSale=true` chỉ lấy sản phẩm đang giảm giá, bao gồm giá theo sự kiện. `sort`: `newest` (mặc định), `oldest`, `price_asc`, `price_desc`, `name`, `name_desc`, `best_selling` (số lượng trong đơn đã giao). Chỉ trả sản phẩm và danh mục đang hiển thị. |
 | GET | `/api/products/classifications?onSale` | Danh sách các tổ hợp `categoryId`, `brand`, `productType` của sản phẩm đang hiển thị. Truyền `onSale=true` để lấy tổ hợp trong khuyến mãi. Sản phẩm có thể thiếu nhãn hoặc loại. |
-| GET | `/api/products/{id}` | 404 nếu ẩn/không tồn tại. |
+| GET | `/api/products/{id}` | 404 nếu ẩn/không tồn tại. Khi giá đến từ sự kiện đang áp dụng, trả thêm `promotion: {name, endsAt}`. |
 | GET | `/api/categories` | Chỉ loại `status=true`. |
 
 `price` là giá bán dùng khi lọc giá, thêm vào giỏ và đặt hàng. `originalPrice` là giá gốc để hiển thị khi giảm giá và có thể là `null`.
@@ -82,10 +84,12 @@ Tất cả trả về **Cart** mới nhất.
 
 | Method | Path | Body | Ghi chú |
 |---|---|---|---|
-| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?,paymentMethod?}` (`COD` mặc định \| `VNPAY`) | 201 Order. Giỏ rỗng → 400. VNPAY khi chưa cấu hình → 400 (`errors.paymentMethod`). `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (`paymentMethod`, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
+| POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?,paymentMethod?,couponCode?,expectedTotal?}` (`COD` mặc định \| `VNPAY`) | 201 Order. Giỏ rỗng → 400. VNPAY khi chưa cấu hình → 400 (`errors.paymentMethod`). Nếu gửi `expectedTotal` và số tiền phải trả đã thay đổi → 409 (`errors.expectedTotal`). `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (`paymentMethod`, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
 | GET | `/api/orders/my` | – | Mảng Order của chính mình, mới nhất trước. |
 | GET | `/api/orders/my/{id}` | – | Chỉ đơn của mình (404 nếu của người khác). |
-| GET | `/api/orders/my/{id}/invoice` | – | File PDF để xem trong trình duyệt (`Content-Type: application/pdf`, `Content-Disposition: inline; filename="hoa-don-<orderCode>.pdf"`). Tiêu đề "HÓA ĐƠN BÁN HÀNG" nếu `paymentStatus = PAID`, còn lại "PHIẾU ĐẶT HÀNG". 404 nếu không phải đơn của mình, 409 nếu đơn đã hủy (lỗi trả JSON `{message}`; client cần chấp nhận `*/*`, chỉ gửi `Accept: application/pdf` thì lỗi thành 500). |
+| POST | `/api/orders/my/{id}/cancel` | – | Hủy đơn của mình khi còn `PENDING`. Hoàn tồn kho và lượt dùng mã, ghi lịch sử, gửi thông báo. Trả trạng thái hiện tại nếu đơn đã hủy, 404 nếu sai chủ đơn, 409 nếu cửa hàng đã xác nhận. Đơn VNPay đã trả tiền cần xử lý hoàn tiền thủ công. |
+| GET | `/api/orders/my/{id}/invoice` | – | Trả hóa đơn PDF khi `paymentStatus = PAID` và đơn đã được duyệt (`CONFIRMED`, `SHIPPING` hoặc `COMPLETED`). Trả 404 nếu không phải đơn của mình và 409 nếu đơn chưa đủ điều kiện. |
+| GET | `/api/orders/my/{id}/confirmation` | – | Trả PDF **Phiếu xác nhận đơn hàng** cho đơn COD đã được duyệt, kể cả trước khi thu tiền. Trả 404 nếu không phải đơn của mình và 409 nếu đơn chưa đủ điều kiện. |
 | POST | `/api/orders/coupon-preview` | `{code}` | `{code, discount, payable, subtotal}`. Tính từ giỏ Session; kiểm tra mã active/hạn/lượt/minOrder + **chưa từng dùng bởi user hiện tại**. Không ghi nhận đã dùng. |
 
 ## 4a0. Mã giảm giá gợi ý (khách – cần đăng nhập)
@@ -171,6 +175,19 @@ Admin: đơn online không được sửa số lượng (lệch số tiền đã
 
 > Sau khi tạo/sửa/xóa/ẩn sản phẩm, gọi `ProductIndexer.reindexAsync()` để chatbot cập nhật dữ liệu RAG.
 
+### Sự kiện khuyến mãi
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| GET | `/api/admin/promotions` | Danh sách sự kiện kèm sản phẩm và trạng thái `SCHEDULED`, `ACTIVE`, `ENDED` hoặc `PAUSED`. |
+| POST | `/api/admin/promotions` | `{name,startsAt,endsAt,enabled,discountPercent?,items:[{productId,salePrice?,customPrice?}]}` → 201. Gửi thời điểm ISO 8601 có múi giờ. |
+| PUT | `/api/admin/promotions/{id}` | Cùng body. Cập nhật tên, lịch và danh sách sản phẩm áp dụng. |
+| PATCH | `/api/admin/promotions/{id}/status` | `{enabled:boolean}` để tạm dừng hoặc bật theo lịch đã đặt. |
+
+Mức giảm chung `discountPercent` từ 1 đến 99. Với `customPrice: false`, giá tính từ giá bán thường và làm tròn xuống từng đồng, tối thiểu 1đ. Nếu gửi kèm giá xem trước và giá bán thường đã thay đổi làm kết quả khác đi, API trả 409 để admin kiểm tra lại. Sản phẩm có giá riêng dùng `customPrice: true` (mặc định) và phải có `salePrice`.
+
+Giá sự kiện được dùng từ thời điểm bắt đầu đến trước thời điểm kết thúc. Khi trùng lịch, hệ thống chọn giá thấp nhất trong các sự kiện đang chạy và giá bán thường. Nếu nhiều sự kiện cùng cho một mức giá, chi tiết sản phẩm hiển thị sự kiện kết thúc muộn nhất, ưu tiên ID nhỏ hơn khi cùng giờ kết thúc. Giá đã lưu trong đơn không thay đổi.
+
 ### Danh mục con và nhãn hàng
 
 | Method | Path | Ghi chú |
@@ -204,10 +221,10 @@ Admin: đơn online không được sửa số lượng (lệch số tiền đã
 ### Đơn hàng
 | Method | Path | Ghi chú |
 |---|---|---|
-| GET | `/api/admin/orders/stats` | Tổng / chờ xác nhận / đang xử lý (CONFIRMED+SHIPPING) / hoàn thành + % so với 7 ngày trước. |
-| GET | `/api/admin/orders?q&status&paymentStatus&from&to&sort&page&size` | `q`: mã đơn/tên/sđt/email. `sort`: `newest`\|`oldest`\|`amount_desc`\|`amount_asc`. Order có `customerName/customerEmail`. |
+| GET | `/api/admin/orders/stats` | Tổng / đơn mới / đang xử lý / hoàn thành + % so với 7 ngày trước. `awaitingApprovalOrders` đếm đơn COD hoặc VNPay đã thanh toán còn chờ duyệt. |
+| GET | `/api/admin/orders?q&status&paymentStatus&awaitingApproval&from&to&sort&page&size` | `awaitingApproval=true` chỉ lấy đơn đủ điều kiện duyệt. `q`: mã đơn/tên/sđt/email. `sort`: `newest`\|`oldest`\|`amount_desc`\|`amount_asc`. |
 | GET | `/api/admin/orders/{id}` | Chi tiết: khách, sản phẩm (+`imageUrl`), số lượng, đơn giá, tổng tiền, `statusHistory`. |
-| PATCH | `/api/admin/orders/{id}/status` | `{orderStatus, note?, customerMessage?}`. Chuyển hợp lệ: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→SHIPPING\|CANCELLED`, `SHIPPING→COMPLETED\|CANCELLED`; sai → 400. Hủy: **hoàn tồn kho**. `COMPLETED` → `paymentStatus=PAID`. Ghi `order_status_logs`. |
+| PATCH | `/api/admin/orders/{id}/status` | `{orderStatus, note?, customerMessage?}`. Duyệt đơn chuyển `PENDING` → `CONFIRMED` (đang chuẩn bị hàng). VNPay phải `PAID` trước khi duyệt. Sau đó có thể chuyển `CONFIRMED` → `SHIPPING` → `COMPLETED`, hoặc hủy khi chưa hoàn thành. COD được ghi nhận `PAID` khi hoàn thành. Ghi `order_status_logs` và gửi thông báo cho khách. |
 | PATCH | `/api/admin/orders/{id}/items/{itemId}` | `{quantity}` ≥ 1. Chỉ khi `PENDING/CONFIRMED`; điều chỉnh tồn kho theo chênh lệch; tính lại `subtotal` và `totalAmount`. |
 
 ## 6. User Tracking – ĐÃ CÓ SẴN trong backend

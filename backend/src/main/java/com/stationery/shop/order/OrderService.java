@@ -13,11 +13,13 @@ import com.stationery.shop.entity.OrderItem;
 import com.stationery.shop.entity.OrderStatus;
 import com.stationery.shop.entity.OrderStatusLog;
 import com.stationery.shop.entity.PaymentMethod;
+import com.stationery.shop.entity.PaymentStatus;
 import com.stationery.shop.entity.Product;
 import com.stationery.shop.entity.User;
 import com.stationery.shop.notification.NotificationService;
 import com.stationery.shop.repository.OrderRepository;
 import com.stationery.shop.repository.OrderStatusLogRepository;
+import com.stationery.shop.promotion.EffectivePrices;
 import com.stationery.shop.repository.ProductRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.ApplicationEventPublisher;
@@ -105,6 +107,7 @@ public class OrderService {
                 .sorted(Comparator.comparing(CartItemDto::productId))
                 .toList();
 
+        var prices = EffectivePrices.load(products, cartItems.stream().map(CartItemDto::productId).toList());
         BigDecimal total = BigDecimal.ZERO;
         for (CartItemDto ci : cartItems) {
             int qty = ci.quantity();
@@ -118,7 +121,7 @@ public class OrderService {
             }
 
             // Gia va ten lay tu DB tai thoi diem mua, khong tin gia trong gio
-            BigDecimal unitPrice = product.getPrice();
+            BigDecimal unitPrice = prices.getOrDefault(product.getId(), product.getPrice());
             BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(qty));
 
             OrderItem item = new OrderItem();
@@ -140,6 +143,10 @@ public class OrderService {
             discount = quote.discount();
             couponCode = quote.code();
             total = quote.payable();
+        }
+        if (req.expectedTotal() != null && total.compareTo(req.expectedTotal()) != 0) {
+            throw ApiException.field(HttpStatus.CONFLICT, "expectedTotal",
+                    "Tổng thanh toán đã thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng.");
         }
         if (method == PaymentMethod.VNPAY && total.compareTo(BigDecimal.valueOf(1000)) < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Số tiền sau giảm giá chưa đủ để thanh toán VNPay");
@@ -191,9 +198,41 @@ public class OrderService {
     /** Chi tiet 1 don cua minh. Don khong ton tai va don cua nguoi khac deu tra 404 (khong lo su ton tai). */
     @Transactional(readOnly = true)
     public OrderDto myOrder(Long id) {
-        return orders.findByIdAndUserId(id, currentUser.requireId())
-                .map(this::customerOrder)
+        return customerOrder(ownOrder(id));
+    }
+
+    @Transactional
+    public OrderDto cancelMyOrder(Long id) {
+        Order order = orders.findForUpdateByIdAndUserId(id, currentUser.requireId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+            return customerOrder(order);
+        }
+        if (order.getOrderStatus() != OrderStatus.PENDING) {
+            throw new ApiException(HttpStatus.CONFLICT, "Bạn chỉ có thể hủy đơn khi cửa hàng chưa xác nhận");
+        }
+
+        order.getItems().stream()
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .forEach(item -> products.increaseStock(item.getProduct().getId(), item.getQuantity()));
+        order.setOrderStatus(OrderStatus.CANCELLED);
+        coupons.releaseForOrder(order);
+
+        boolean paidOnline = PaymentMethod.VNPAY.name().equals(order.getPaymentMethod())
+                && order.getPaymentStatus() == PaymentStatus.PAID;
+        String message = paidOnline
+                ? "Bạn đã hủy đơn " + order.getOrderCode() + ". Vui lòng liên hệ cửa hàng để được hỗ trợ hoàn tiền VNPay."
+                : "Bạn đã hủy đơn " + order.getOrderCode() + " thành công.";
+        OrderStatusLog entry = new OrderStatusLog();
+        entry.setOrder(order);
+        entry.setFromStatus(OrderStatus.PENDING);
+        entry.setToStatus(OrderStatus.CANCELLED);
+        entry.setChangedBy(order.getUser());
+        entry.setNote("Khách hàng tự hủy đơn trước khi cửa hàng xác nhận");
+        entry.setCustomerMessage(message);
+        statusLogs.save(entry);
+        notifications.notifyOrderStatus(order, OrderStatus.CANCELLED, message);
+        return customerOrder(order);
     }
 
     /** File hoa don: ten file (chi dung ma don, ASCII) + noi dung PDF. */
@@ -201,18 +240,47 @@ public class OrderService {
     }
 
     /**
-     * Hoa don PDF cua 1 don cua minh. Don khong ton tai/cua nguoi khac -> 404 (giong /my/{id}), don da huy -> 409.
+     * Hoa don PDF cua don da thanh toan va da duoc admin duyet.
      * Ve PDF NGAY TRONG transaction: open-in-view=false, doc items/user ngoai transaction se loi lazy loading.
      */
     @Transactional(readOnly = true)
     public Invoice invoice(Long id) {
-        Order order = orders.findByIdAndUserId(id, currentUser.requireId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        Order order = ownOrder(id);
         if (order.getOrderStatus() == OrderStatus.CANCELLED) {
             throw new ApiException(HttpStatus.CONFLICT, "Đơn hàng đã hủy, không thể xuất hóa đơn");
         }
+        if (order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new ApiException(HttpStatus.CONFLICT, "Đơn hàng chưa thanh toán, chưa thể xuất hóa đơn");
+        }
+        requireApproved(order);
         byte[] pdf = invoiceRenderer.render(customerOrder(order));
         return new Invoice("hoa-don-" + order.getOrderCode() + ".pdf", pdf);
+    }
+
+    @Transactional(readOnly = true)
+    public Invoice confirmation(Long id) {
+        Order order = ownOrder(id);
+        if (!PaymentMethod.COD.name().equals(order.getPaymentMethod())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Phiếu xác nhận chỉ áp dụng cho đơn COD");
+        }
+        requireApproved(order);
+        byte[] pdf = invoiceRenderer.renderConfirmation(customerOrder(order));
+        return new Invoice("xac-nhan-don-hang-" + order.getOrderCode() + ".pdf", pdf);
+    }
+
+    private Order ownOrder(Long id) {
+        return orders.findByIdAndUserId(id, currentUser.requireId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+    }
+
+    private static void requireApproved(Order order) {
+        if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Đơn hàng đã hủy, không thể xuất phiếu xác nhận");
+        }
+        if (order.getOrderStatus() != OrderStatus.CONFIRMED && order.getOrderStatus() != OrderStatus.SHIPPING
+                && order.getOrderStatus() != OrderStatus.COMPLETED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Đơn hàng đang chờ duyệt, chưa thể xuất chứng từ");
+        }
     }
 
     private OrderDto customerOrder(Order order) {

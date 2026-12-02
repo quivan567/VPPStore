@@ -1,4 +1,4 @@
-import { lazy, useEffect } from 'react'
+import { lazy, useEffect, useLayoutEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import CustomerLayout from './layouts/CustomerLayout'
 import ProtectedRoute, { GuestRoute } from './routes/ProtectedRoute'
@@ -19,6 +19,7 @@ const AccountLayout = lazy(() => import('./pages/customer/account/AccountLayout'
 const ProfilePage = lazy(() => import('./pages/customer/account/ProfilePage'))
 const OrdersPage = lazy(() => import('./pages/customer/account/OrdersPage'))
 const OrderDetailPage = lazy(() => import('./pages/customer/account/OrderDetailPage'))
+const NotificationsPage = lazy(() => import('./pages/customer/account/NotificationsPage'))
 
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'))
@@ -26,6 +27,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'))
 
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
+const AdminPromotionsPage = lazy(() => import('./pages/admin/PromotionsPage'))
 const AdminProductsPage = lazy(() => import('./pages/admin/ProductsPage'))
 const AdminProductDetailPage = lazy(() => import('./pages/admin/ProductDetailPage'))
 const AdminProductFormPage = lazy(() => import('./pages/admin/ProductFormPage'))
@@ -42,8 +44,10 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 function RouteEffects() {
   const { pathname } = useLocation()
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [pathname])
+  useEffect(() => {
     trackEvent('page_view', { path: pathname })
   }, [pathname])
   return null
@@ -79,6 +83,7 @@ export default function App() {
                 <Route index element={<ProfilePage />} />
                 <Route path="orders" element={<OrdersPage />} />
                 <Route path="orders/:id" element={<OrderDetailPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
               </Route>
             </Route>
           </Route>
@@ -98,6 +103,7 @@ export default function App() {
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="users/:id" element={<AdminUserDetailPage />} />
               <Route path="tracking" element={<AdminTrackingPage />} />
+              <Route path="promotions" element={<AdminPromotionsPage />} />
               <Route path="coupons" element={<AdminCouponsPage />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>

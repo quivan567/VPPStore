@@ -7,6 +7,7 @@ import com.stationery.shop.config.ApiException;
 import com.stationery.shop.entity.Product;
 import com.stationery.shop.entity.User;
 import com.stationery.shop.entity.UserCartItem;
+import com.stationery.shop.promotion.EffectivePrices;
 import com.stationery.shop.repository.ProductRepository;
 import com.stationery.shop.repository.UserCartItemRepository;
 import jakarta.servlet.http.HttpSession;
@@ -153,6 +154,7 @@ public class CartService {
         List<UserCartItem> stored = userCartItems.findAllByUser_IdOrderByIdAsc(user.getId());
         LinkedHashMap<Long, CartItemDto> items = new LinkedHashMap<>();
 
+        var prices = EffectivePrices.load(productRepository, stored.stream().map(item -> item.getProduct().getId()).toList());
         for (UserCartItem storedItem : stored) {
             var found = productRepository.findActiveById(storedItem.getProduct().getId());
             if (found.isEmpty() || found.get().getQuantity() <= 0) {
@@ -164,7 +166,7 @@ public class CartService {
             int quantity = Math.min(Math.max(storedItem.getQuantity(), 1), product.getQuantity());
             storedItem.setProduct(product);
             storedItem.setQuantity(quantity);
-            items.put(product.getId(), toItemDto(product, quantity));
+            items.put(product.getId(), toItemDto(product, quantity, prices.getOrDefault(product.getId(), product.getPrice())));
         }
         return toCart(items);
     }
@@ -173,6 +175,7 @@ public class CartService {
         LinkedHashMap<Long, Integer> clean = new LinkedHashMap<>();
         LinkedHashMap<Long, CartItemDto> items = new LinkedHashMap<>();
 
+        var prices = EffectivePrices.load(productRepository, stored.keySet());
         for (Map.Entry<Long, Integer> entry : stored.entrySet()) {
             var found = productRepository.findActiveById(entry.getKey());
             if (found.isEmpty() || found.get().getQuantity() <= 0) {
@@ -181,7 +184,7 @@ public class CartService {
             Product product = found.get();
             int quantity = Math.min(Math.max(entry.getValue(), 1), product.getQuantity());
             clean.put(product.getId(), quantity);
-            items.put(product.getId(), toItemDto(product, quantity));
+            items.put(product.getId(), toItemDto(product, quantity, prices.getOrDefault(product.getId(), product.getPrice())));
         }
 
         if (clean.isEmpty()) {
@@ -201,10 +204,10 @@ public class CartService {
         return new CartDto(items, totalQuantity, totalAmount);
     }
 
-    private CartItemDto toItemDto(Product product, int quantity) {
-        BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
+    private CartItemDto toItemDto(Product product, int quantity, BigDecimal price) {
+        BigDecimal subtotal = price.multiply(BigDecimal.valueOf(quantity));
         return new CartItemDto(product.getId(), product.getName(), product.getImageUrl(),
-                product.getCategory().getName(), product.getPrice(), quantity, product.getQuantity(), subtotal);
+                product.getCategory().getName(), price, quantity, product.getQuantity(), subtotal);
     }
 
     private UserCartItem newItem(User user, Product product) {

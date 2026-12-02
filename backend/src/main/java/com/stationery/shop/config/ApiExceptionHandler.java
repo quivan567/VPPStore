@@ -1,5 +1,6 @@
 package com.stationery.shop.config;
 
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -35,7 +36,7 @@ public class ApiExceptionHandler {
         if (!e.getErrors().isEmpty()) {
             body.put("errors", e.getErrors());
         }
-        return ResponseEntity.status(e.getStatus()).body(body);
+        return ResponseEntity.status(e.getStatus()).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
