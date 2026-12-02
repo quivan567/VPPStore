@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f3ee"/><stop offset="1" stop-color="#ebe4da"/></linearGradient></defs>
-<rect width="400" height="400" fill="url(#bg)"/>
-<ellipse cx="200" cy="340" rx="125" ry="12" fill="#0f172a" opacity=".13"/>
-<rect x="70" y="130" width="260" height="150" rx="60" fill="#6366f1" /><rect x="70" y="130" width="260" height="150" rx="60" fill="#fff" opacity=".07"/><path d="M110 130 Q200 110 290 130" fill="none" stroke="#c7d2fe" stroke-width="5" stroke-linecap="round"/><line x1="100" y1="168" x2="300" y2="168" stroke="#c7d2fe" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 7"/><rect x="280" y="158" width="36" height="20" rx="8" fill="#facc15" /><rect x="120" y="195" width="90" height="42" rx="10" fill="#818cf8" /><text x="165" y="224" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#fff" text-anchor="middle" >OXFORD</text><circle cx="268" cy="218" r="14" fill="#a5b4fc" />
-</svg>

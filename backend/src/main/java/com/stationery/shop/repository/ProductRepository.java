@@ -1,6 +1,7 @@
 package com.stationery.shop.repository;
 
 import com.stationery.shop.entity.Product;
+import com.stationery.shop.catalog.CatalogDtos.ClassificationDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,24 +15,66 @@ import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
+    String SALE_FILTER = " and (:onSale = false or p.originalPrice > p.price) ";
+
+    String CLASSIFICATIONS = """
+            select distinct new com.stationery.shop.catalog.CatalogDtos$ClassificationDto(c.id, p.brand, p.productType)
+            from Product p join p.category c
+            where (p.brand is not null or p.productType is not null)
+            """;
+
     /**
      * San pham dang ban (status = true) va loai cua no cung dang hien thi.
      * Truyen q = "" de bo qua tim kiem; categoryId = null de bo qua loc loai.
      */
-    @Query("""
-            select p from Product p join p.category c
+    String PUBLIC_CATALOG = """
+            from Product p join p.category c
             where p.status = true and c.status = true
               and (:categoryId is null or c.id = :categoryId)
+              and (:productType = '' or p.productType = :productType)
+              and (:filterBrands = false or p.brand in :brands)
+              and (:minPrice is null or p.price >= :minPrice)
+              and (:maxPrice is null or p.price <= :maxPrice)
+              and (:inStock = false or p.quantity > 0)
               and (:q = '' or lower(p.name) like lower(concat('%', :q, '%'))
                            or lower(coalesce(p.description, '')) like lower(concat('%', :q, '%')))
-            """)
-    Page<Product> search(@Param("q") String q, @Param("categoryId") Long categoryId, Pageable pageable);
+            """ + SALE_FILTER;
+
+    @Query(value = "select p " + PUBLIC_CATALOG + """
+            order by case when :bestSelling = true then (
+                select coalesce(sum(i.quantity), 0) from OrderItem i
+                where i.product = p and i.order.orderStatus = com.stationery.shop.entity.OrderStatus.COMPLETED
+            ) else 0 end desc
+            """, countQuery = "select count(p) " + PUBLIC_CATALOG)
+    Page<Product> search(@Param("q") String q,
+                         @Param("categoryId") Long categoryId,
+                         @Param("productType") String productType,
+                         @Param("onSale") boolean onSale,
+                         @Param("filterBrands") boolean filterBrands,
+                         @Param("brands") List<String> brands,
+                         @Param("minPrice") BigDecimal minPrice,
+                         @Param("maxPrice") BigDecimal maxPrice,
+                         @Param("inStock") boolean inStock,
+                         @Param("bestSelling") boolean bestSelling,
+                         Pageable pageable);
+
+    @Query(CLASSIFICATIONS + " and p.status = true and c.status = true " + SALE_FILTER)
+    List<ClassificationDto> findPublicClassifications(@Param("onSale") boolean onSale);
+
+    @Query(CLASSIFICATIONS)
+    List<ClassificationDto> findAdminClassifications();
 
     @Query("select p from Product p join fetch p.category c where p.id = :id and p.status = true and c.status = true")
     Optional<Product> findActiveById(@Param("id") Long id);
 
     @Query("select p from Product p join fetch p.category c where p.status = true and c.status = true order by p.id")
     List<Product> findAllActive();
+
+    @Query("select p from Product p join fetch p.category c where p.status = true and c.status = true and p.quantity > 0")
+    List<Product> findAllActiveInStock();
+
+    @Query("select p from Product p join fetch p.category c where p.status = true and c.status = true and p.quantity > 0 and p.id in :ids")
+    List<Product> findActiveInStockByIds(@Param("ids") List<Long> ids);
 
     /** 5 san pham dang ban co ton kho thap nhat (<= threshold) - dung cho Dashboard "sap het hang". */
     @Query("""
@@ -48,6 +91,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     long countByQuantityGreaterThanAndQuantityLessThanEqual(int minExclusive, int maxInclusive);
 
     long countByCategoryId(Long categoryId);
+
+    boolean existsBySubcategoryIdAndBrandRefId(Long subcategoryId, Long brandId);
 
     @Query("select p from Product p join fetch p.category where p.id = :id")
     Optional<Product> findByIdWithCategory(@Param("id") Long id);

@@ -10,10 +10,11 @@ export async function redirectToVnpay(orderId) {
   window.location.assign(paymentUrl)
 }
 
-export default function PayVnpayButton({ orderId, className = 'btn-primary', children = 'Thanh toán qua VNPay' }) {
+export default function PayVnpayButton({ orderId, className = 'btn-primary', children = 'Thanh toán qua VNPay', disabled = false }) {
   const [loading, setLoading] = useState(false)
 
   const pay = async () => {
+    if (disabled || loading) return
     setLoading(true)
     try {
       await redirectToVnpay(orderId)
@@ -24,9 +25,9 @@ export default function PayVnpayButton({ orderId, className = 'btn-primary', chi
   }
 
   return (
-    <button type="button" className={className} onClick={pay} disabled={loading}>
-      {loading ? <Loader2 className="animate-spin" size={17} /> : <CreditCard size={17} />}
-      {children}
+    <button type="button" className={className} onClick={pay} disabled={loading || disabled}>
+      {loading ? <Loader2 className="motion-safe:animate-spin" size={17} aria-hidden="true" /> : <CreditCard size={17} aria-hidden="true" />}
+      {loading ? 'Đang mở VNPay…' : children}
     </button>
   )
 }

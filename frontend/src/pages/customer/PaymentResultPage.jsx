@@ -15,7 +15,7 @@ export default function PaymentResultPage() {
   const { user } = useAuth()
   const { data, loading, error, reload } = useAsync(() => paymentApi.vnpayReturn(search), [search])
 
-  if (loading) return <Spinner className="py-24" />
+  if (loading) return <Spinner className="py-24" label="Đang xác minh kết quả thanh toán…" />
   if (error || !data) return <ErrorState message={error ?? 'Không đọc được kết quả thanh toán'} onRetry={reload} />
 
   const ok = data.success

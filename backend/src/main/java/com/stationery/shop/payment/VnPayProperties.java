@@ -1,6 +1,14 @@
 package com.stationery.shop.payment;
 
+import com.stationery.shop.entity.Order;
+import com.stationery.shop.entity.OrderStatus;
+import com.stationery.shop.entity.PaymentMethod;
+import com.stationery.shop.entity.PaymentStatus;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Cau hinh VNPay (app.vnpay.* trong application.properties, gia tri that dat trong backend/.env).
@@ -17,6 +25,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record VnPayProperties(String tmnCode, String hashSecret, String payUrl, String returnUrl,
                               int expireMinutes, int holdMinutes) {
 
+    private static final int STANDARD_HOLD_MINUTES = 24 * 60;
+
     public VnPayProperties {
         if (payUrl == null || payUrl.isBlank()) {
             payUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
@@ -28,12 +38,34 @@ public record VnPayProperties(String tmnCode, String hashSecret, String payUrl, 
             expireMinutes = 15;
         }
         if (holdMinutes <= 0) {
-            holdMinutes = 30;
+            holdMinutes = STANDARD_HOLD_MINUTES;
         }
     }
 
     /** Chua dien TMN code / hash secret thi tat VNPay, chi cho dat COD. */
     public boolean enabled() {
         return tmnCode != null && !tmnCode.isBlank() && hashSecret != null && !hashSecret.isBlank();
+    }
+
+    public static boolean awaitingPayment(Order order) {
+        return PaymentMethod.VNPAY.name().equals(order.getPaymentMethod())
+                && order.getPaymentStatus() == PaymentStatus.UNPAID
+                && order.getOrderStatus() == OrderStatus.PENDING;
+    }
+
+    public Instant paymentDeadline(Order order) {
+        return order.getPaymentDeadline() != null ? order.getPaymentDeadline() : legacyPaymentDeadline(order);
+    }
+
+    public Instant newPaymentDeadline(Order order) {
+        return placedAt(order).plus(holdMinutes, ChronoUnit.MINUTES);
+    }
+
+    static Instant legacyPaymentDeadline(Order order) {
+        return placedAt(order).plus(STANDARD_HOLD_MINUTES, ChronoUnit.MINUTES);
+    }
+
+    private static Instant placedAt(Order order) {
+        return order.getOrderDate().atZone(ZoneId.systemDefault()).toInstant();
     }
 }

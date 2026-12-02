@@ -3,15 +3,20 @@ package com.stationery.shop.admin.product;
 import com.stationery.shop.admin.product.AdminProductDtos.ProductRequest;
 import com.stationery.shop.admin.product.AdminProductDtos.ProductStatsResponse;
 import com.stationery.shop.admin.product.AdminProductDtos.StockAdjustRequest;
+import com.stationery.shop.catalog.CatalogDtos.ClassificationDto;
 import com.stationery.shop.catalog.CatalogDtos.PageResponse;
 import com.stationery.shop.catalog.CatalogDtos.ProductDto;
 import com.stationery.shop.chatbot.ProductIndexer;
 import com.stationery.shop.config.ApiException;
 import com.stationery.shop.entity.Category;
+import com.stationery.shop.entity.Brand;
 import com.stationery.shop.entity.Product;
+import com.stationery.shop.entity.Subcategory;
+import com.stationery.shop.repository.BrandRepository;
 import com.stationery.shop.repository.CategoryRepository;
 import com.stationery.shop.repository.OrderItemRepository;
 import com.stationery.shop.repository.ProductRepository;
+import com.stationery.shop.repository.SubcategoryRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -19,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Service
 public class AdminProductService {
@@ -29,13 +35,18 @@ public class AdminProductService {
     private final CategoryRepository categories;
     private final OrderItemRepository orderItems;
     private final ProductIndexer indexer;
+    private final SubcategoryRepository subcategories;
+    private final BrandRepository brands;
 
     public AdminProductService(ProductRepository products, CategoryRepository categories,
-                               OrderItemRepository orderItems, ProductIndexer indexer) {
+                               OrderItemRepository orderItems, ProductIndexer indexer,
+                               SubcategoryRepository subcategories, BrandRepository brands) {
         this.products = products;
         this.categories = categories;
         this.orderItems = orderItems;
         this.indexer = indexer;
+        this.subcategories = subcategories;
+        this.brands = brands;
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +57,11 @@ public class AdminProductService {
                 products.countByQuantityGreaterThanAndQuantityLessThanEqual(0, LOW_STOCK_THRESHOLD),
                 products.countByQuantity(0)
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClassificationDto> classifications() {
+        return products.findAdminClassifications();
     }
 
     @Transactional(readOnly = true)
@@ -145,14 +161,79 @@ public class AdminProductService {
         p.setName(req.name().trim());
         p.setDescription(blankToNull(req.description()));
         p.setPrice(req.price());
+        BigDecimal originalPrice = req.originalPrice();
+        if (originalPrice != null) {
+            if (originalPrice.signum() > 0 && originalPrice.compareTo(req.price()) <= 0) {
+                throw ApiException.field(HttpStatus.BAD_REQUEST, "originalPrice", "Giá gốc phải cao hơn giá bán");
+            }
+            p.setOriginalPrice(originalPrice.signum() == 0 ? null : originalPrice);
+        } else if (p.getOriginalPrice() != null && p.getOriginalPrice().compareTo(req.price()) <= 0) {
+            p.setOriginalPrice(null);
+        }
         p.setQuantity(req.quantity());
         p.setImageUrl(blankToNull(req.imageUrl()));
+        applyClassification(p, category, req);
         p.setCategory(category);
         if (req.status() != null) {
             p.setStatus(req.status());
         } else if (p.getId() == null) {
             p.setStatus(true);
         }
+    }
+
+    private void applyClassification(Product product, Category category, ProductRequest req) {
+        boolean sameCategory = product.getCategory() != null && category.getId().equals(product.getCategory().getId());
+        boolean managedRequest = req.subcategoryId() != null || req.brandId() != null;
+        if (!managedRequest && sameCategory && req.productType() == null && req.brand() == null) return;
+
+        Subcategory child = managedRequest
+                ? childById(req.subcategoryId())
+                : childByName(category.getId(), req.productType() != null ? req.productType() : sameCategory ? product.getProductType() : null);
+        if (child != null && !category.getId().equals(child.getCategory().getId())) {
+            throw ApiException.field(HttpStatus.BAD_REQUEST, "subcategoryId", "Danh mục con không thuộc danh mục chính đã chọn");
+        }
+        if (managedRequest && child == null && (!sameCategory || product.getSubcategory() != null)) {
+            throw ApiException.field(HttpStatus.BAD_REQUEST, "subcategoryId", "Vui lòng chọn danh mục con");
+        }
+        Brand brand = managedRequest
+                ? brandById(req.brandId())
+                : brandByName(req.brand() != null ? req.brand() : sameCategory ? product.getBrand() : null);
+        if (brand != null) {
+            boolean matching = child != null && child.getBrands().stream().anyMatch(item -> item.getId().equals(brand.getId()));
+            boolean legacy = child == null && sameCategory && product.getSubcategory() == null
+                    && product.getBrandRef() != null && brand.getId().equals(product.getBrandRef().getId());
+            if (!matching && !legacy) {
+                throw ApiException.field(HttpStatus.BAD_REQUEST, "brandId", "Nhãn hàng chưa được gán cho danh mục con đã chọn");
+            }
+        }
+        product.setSubcategory(child);
+        product.setProductType(child == null ? null : child.getName());
+        product.setBrandRef(brand);
+        product.setBrand(brand == null ? null : brand.getName());
+    }
+
+    private Subcategory childById(Long id) {
+        return id == null || id == 0 ? null : subcategories.findForUpdate(id).orElseThrow(() ->
+                ApiException.field(HttpStatus.BAD_REQUEST, "subcategoryId", "Danh mục con không tồn tại"));
+    }
+
+    private Subcategory childByName(Long categoryId, String value) {
+        String name = blankToNull(value);
+        if (name == null) return null;
+        Long id = subcategories.findByCategoryIdAndName(categoryId, name).orElseThrow(() ->
+                ApiException.field(HttpStatus.BAD_REQUEST, "productType", "Danh mục con chưa được tạo")).getId();
+        return childById(id);
+    }
+
+    private Brand brandById(Long id) {
+        return id == null || id == 0 ? null : brands.findById(id).orElseThrow(() ->
+                ApiException.field(HttpStatus.BAD_REQUEST, "brandId", "Nhãn hàng không tồn tại"));
+    }
+
+    private Brand brandByName(String value) {
+        String name = blankToNull(value);
+        return name == null ? null : brands.findByName(name).orElseThrow(() ->
+                ApiException.field(HttpStatus.BAD_REQUEST, "brand", "Nhãn hàng chưa được tạo"));
     }
 
     private static String blankToNull(String s) {

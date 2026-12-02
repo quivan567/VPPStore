@@ -14,6 +14,7 @@ createRoot(document.getElementById('root')).render(
         <CartProvider>
           <App />
           <Toaster position="top-right" toastOptions={{ duration: 3000, style: { fontSize: '14px' } }} />
+          <Toaster toasterId="cart-added" position="top-right" containerStyle={{ top: 'min(9rem, 25vh)' }} />
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Tags, TicketPercent, Users, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
+import RouteContent from '../routes/RouteContent'
 
 const NAV = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -101,7 +102,7 @@ export default function AdminLayout() {
           </div>
         </header>
         <main className="p-4 sm:p-6">
-          <Outlet />
+          <RouteContent><Outlet /></RouteContent>
         </main>
       </div>
     </div>

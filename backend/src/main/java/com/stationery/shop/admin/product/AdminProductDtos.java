@@ -1,6 +1,7 @@
 package com.stationery.shop.admin.product;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,6 +22,7 @@ public final class AdminProductDtos {
             String description,
             @NotNull(message = "Vui lòng nhập giá bán")
             @DecimalMin(value = "1", message = "Giá bán phải lớn hơn 0")
+            @Digits(integer = 12, fraction = 0, message = "Giá bán phải là số nguyên tối đa 12 chữ số")
             BigDecimal price,
             @NotNull(message = "Vui lòng nhập số lượng tồn")
             @Min(value = 0, message = "Số lượng tồn phải là số nguyên không âm")
@@ -29,7 +31,14 @@ public final class AdminProductDtos {
             String imageUrl,
             @NotNull(message = "Vui lòng chọn loại sản phẩm")
             Long categoryId,
-            Boolean status
+            Boolean status,
+            @Size(max = 80, message = "Nhãn hàng tối đa 80 ký tự") String brand,
+            @Size(max = 80, message = "Loại sản phẩm tối đa 80 ký tự") String productType,
+            @DecimalMin(value = "0", message = "Giá gốc phải từ 0 trở lên")
+            @Digits(integer = 12, fraction = 0, message = "Giá gốc phải là số nguyên tối đa 12 chữ số")
+            BigDecimal originalPrice,
+            @Min(0) Long subcategoryId,
+            @Min(0) Long brandId
     ) {
     }
 

@@ -6,6 +6,7 @@ import com.stationery.shop.config.ApiException;
 import com.stationery.shop.entity.Category;
 import com.stationery.shop.repository.CategoryRepository;
 import com.stationery.shop.repository.ProductRepository;
+import com.stationery.shop.repository.SubcategoryRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,10 +18,12 @@ public class AdminCategoryService {
 
     private final CategoryRepository categories;
     private final ProductRepository products;
+    private final SubcategoryRepository subcategories;
 
-    public AdminCategoryService(CategoryRepository categories, ProductRepository products) {
+    public AdminCategoryService(CategoryRepository categories, ProductRepository products, SubcategoryRepository subcategories) {
         this.categories = categories;
         this.products = products;
+        this.subcategories = subcategories;
     }
 
     @Transactional(readOnly = true)
@@ -86,6 +89,9 @@ public class AdminCategoryService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy loại sản phẩm"));
         if (products.countByCategoryId(id) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, "Không thể xóa loại còn sản phẩm. Hãy ẩn loại thay vì xóa.");
+        }
+        if (subcategories.existsByCategoryId(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Danh mục còn danh mục con. Bạn có thể ẩn danh mục này.");
         }
         categories.delete(c);
     }

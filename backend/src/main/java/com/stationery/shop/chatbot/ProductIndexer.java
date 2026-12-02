@@ -153,18 +153,21 @@ public class ProductIndexer {
     }
 
     private Document toDocument(Product p) {
-        String text = "Sản phẩm: %s. Loại: %s. Mô tả: %s. Giá: %s đồng. Còn %d sản phẩm trong kho."
-                .formatted(p.getName(), p.getCategory().getName(),
-                        p.getDescription() == null ? "" : p.getDescription(),
-                        NumberFormat.getIntegerInstance(Locale.GERMANY).format(p.getPrice()), p.getQuantity());
         return Document.builder()
                 .id("product-" + p.getId())
-                .text(text)
+                .text(productText(p))
                 .metadata(Map.of(
                         "productId", p.getId(),
                         "name", p.getName(),
                         "category", p.getCategory().getName()))
                 .build();
+    }
+
+    static String productText(Product p) {
+        return "Sản phẩm: %s. Loại: %s. Mô tả: %s. Giá: %s đồng. Còn %d sản phẩm trong kho."
+                .formatted(p.getName(), p.getCategory().getName(),
+                        p.getDescription() == null ? "" : p.getDescription(),
+                        NumberFormat.getIntegerInstance(Locale.GERMANY).format(p.getPrice()), p.getQuantity());
     }
 
     private static String signature(List<Document> docs) throws Exception {

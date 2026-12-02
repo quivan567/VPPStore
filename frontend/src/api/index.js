@@ -19,7 +19,8 @@ export const profileApi = {
 }
 
 export const catalogApi = {
-  products: (params) => data(api.get('/api/products', { params })),
+  products: (params) => data(api.get('/api/products', { params, paramsSerializer: { indexes: null } })),
+  classifications: (params) => data(api.get('/api/products/classifications', { params })),
   product: (id) => data(api.get(`/api/products/${id}`)),
   categories: () => data(api.get('/api/categories')),
 }
@@ -67,6 +68,11 @@ export const adminApi = {
 
   products: (params) => data(api.get('/api/admin/products', { params })),
   productStats: () => data(api.get('/api/admin/products/stats')),
+  productClassifications: () => data(api.get('/api/admin/products/classifications')),
+  classificationOptions: () => data(api.get('/api/admin/classifications')),
+  createSubcategory: (payload) => data(api.post('/api/admin/classifications/subcategories', payload)),
+  createBrand: (payload) => data(api.post('/api/admin/classifications/brands', payload)),
+  assignSubcategoryBrands: (id, brandIds) => data(api.put(`/api/admin/classifications/subcategories/${id}/brands`, { brandIds })),
   product: (id) => data(api.get(`/api/admin/products/${id}`)),
   createProduct: (payload) => data(api.post('/api/admin/products', payload)),
   updateProduct: (id, payload) => data(api.put(`/api/admin/products/${id}`, payload)),

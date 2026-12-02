@@ -7,6 +7,7 @@ import com.stationery.shop.entity.OrderStatusLog;
 import com.stationery.shop.entity.PaymentStatus;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -19,7 +20,8 @@ public record OrderDto(Long id, String orderCode, Long userId, String recipientN
                        String shippingAddress, String note, LocalDateTime orderDate, BigDecimal totalAmount,
                        String paymentMethod, PaymentStatus paymentStatus, OrderStatus orderStatus,
                        int totalQuantity, List<Item> items, String customerName, String customerEmail,
-                       List<StatusLog> statusHistory, String couponCode, BigDecimal discountAmount) {
+                       List<StatusLog> statusHistory, String couponCode, BigDecimal discountAmount,
+                       Instant paymentDeadline) {
 
     public record Item(Long id, Long productId, String productName, String imageUrl, BigDecimal unitPrice,
                        int quantity, BigDecimal subtotal) {
@@ -59,10 +61,18 @@ public record OrderDto(Long id, String orderCode, Long userId, String recipientN
                 o.getPaymentStatus(), o.getOrderStatus(), 0, List.of(),
                 withCustomer ? o.getUser().getFullName() : null,
                 withCustomer ? o.getUser().getEmail() : null,
-                List.of(), o.getCouponCode(), o.getDiscountAmount());
+                List.of(), o.getCouponCode(), o.getDiscountAmount(), null);
     }
 
     public static OrderDto from(Order o, boolean withCustomer, List<OrderStatusLog> history) {
+        return from(o, withCustomer, history, null);
+    }
+
+    public static OrderDto forCustomer(Order order, Instant paymentDeadline) {
+        return from(order, false, List.of(), paymentDeadline);
+    }
+
+    private static OrderDto from(Order o, boolean withCustomer, List<OrderStatusLog> history, Instant paymentDeadline) {
         List<Item> items = o.getItems().stream().map(Item::from).toList();
         List<StatusLog> logs = history == null ? List.of() : history.stream().map(StatusLog::from).toList();
         return new OrderDto(o.getId(), o.getOrderCode(), o.getUser().getId(), o.getRecipientName(), o.getPhone(),
@@ -70,6 +80,6 @@ public record OrderDto(Long id, String orderCode, Long userId, String recipientN
                 o.getPaymentStatus(), o.getOrderStatus(), items.stream().mapToInt(Item::quantity).sum(), items,
                 withCustomer ? o.getUser().getFullName() : null,
                 withCustomer ? o.getUser().getEmail() : null,
-                logs, o.getCouponCode(), o.getDiscountAmount());
+                logs, o.getCouponCode(), o.getDiscountAmount(), paymentDeadline);
     }
 }

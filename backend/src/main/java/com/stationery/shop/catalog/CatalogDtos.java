@@ -17,14 +17,19 @@ public final class CatalogDtos {
 
     public record ProductDto(Long id, String name, String description, BigDecimal price, int quantity,
                              String imageUrl, boolean status, Long categoryId, String categoryName,
-                             LocalDateTime createdAt, LocalDateTime updatedAt) {
+                             LocalDateTime createdAt, LocalDateTime updatedAt, String brand, String productType,
+                             BigDecimal originalPrice, Long subcategoryId, Long brandId) {
 
         public static ProductDto from(Product p) {
             return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getPrice(), p.getQuantity(),
                     p.getImageUrl(), p.isStatus(), p.getCategory().getId(), p.getCategory().getName(),
-                    p.getCreatedAt(), p.getUpdatedAt());
+                    p.getCreatedAt(), p.getUpdatedAt(), p.getBrand(), p.getProductType(), p.getOriginalPrice(),
+                    p.getSubcategory() == null ? null : p.getSubcategory().getId(),
+                    p.getBrandRef() == null ? null : p.getBrandRef().getId());
         }
     }
+
+    public record ClassificationDto(Long categoryId, String brand, String productType) {}
 
     public record CategoryDto(Long id, String name, String description, boolean status, Long productCount) {
 

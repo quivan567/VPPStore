@@ -3,6 +3,7 @@ package com.stationery.shop.order;
 import com.stationery.shop.admin.product.AdminProductController;
 import com.stationery.shop.admin.product.AdminProductService;
 import com.stationery.shop.auth.AppUserDetails;
+import com.stationery.shop.auth.CurrentUser;
 import com.stationery.shop.cart.CartService;
 import com.stationery.shop.catalog.ProductImageStorage;
 import com.stationery.shop.config.ApiExceptionHandler;
@@ -45,6 +46,8 @@ class ApiHttpStatusTest {
     CartService cartService;
     @MockitoBean
     CouponService couponService;
+    @MockitoBean
+    CurrentUser currentUser;
     @MockitoBean
     AdminProductService adminProductService;
     @MockitoBean

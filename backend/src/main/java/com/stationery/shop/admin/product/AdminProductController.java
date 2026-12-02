@@ -4,6 +4,7 @@ import com.stationery.shop.admin.product.AdminProductDtos.ProductRequest;
 import com.stationery.shop.admin.product.AdminProductDtos.ProductStatsResponse;
 import com.stationery.shop.admin.product.AdminProductDtos.StatusRequest;
 import com.stationery.shop.admin.product.AdminProductDtos.StockAdjustRequest;
+import com.stationery.shop.catalog.CatalogDtos.ClassificationDto;
 import com.stationery.shop.catalog.CatalogDtos.PageResponse;
 import com.stationery.shop.catalog.CatalogDtos.ProductDto;
 import com.stationery.shop.catalog.ProductImageStorage;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/products")
@@ -45,6 +47,11 @@ public class AdminProductController {
     @GetMapping("/stats")
     public ProductStatsResponse stats() {
         return productService.stats();
+    }
+
+    @GetMapping("/classifications")
+    public List<ClassificationDto> classifications() {
+        return productService.classifications();
     }
 
     @GetMapping

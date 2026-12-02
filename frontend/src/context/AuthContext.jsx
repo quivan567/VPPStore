@@ -6,6 +6,16 @@ const AuthContext = createContext(null)
 
 // Backend co the tra ve { user: {...} } hoac truc tiep {...}: chap nhan ca hai
 const unwrap = (res) => res?.user ?? res
+const MIN_AUTH_LOADING_MS = 700
+
+async function waitForAuthRequest(request) {
+  const minimumLoadingTime = new Promise((resolve) => setTimeout(resolve, MIN_AUTH_LOADING_MS))
+  try {
+    return await request()
+  } finally {
+    await minimumLoadingTime
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -32,14 +42,14 @@ export function AuthProvider({ children }) {
   }, [])
 
   const login = useCallback(async (email, password) => {
-    const u = unwrap(await authApi.login({ email, password }))
+    const u = unwrap(await waitForAuthRequest(() => authApi.login({ email, password })))
     setUser(u)
     trackEvent('login', { role: u?.role })
     return u
   }, [])
 
   const register = useCallback(async (payload) => {
-    const res = await authApi.register(payload)
+    const res = await waitForAuthRequest(() => authApi.register(payload))
     trackEvent('register')
     return res
   }, [])

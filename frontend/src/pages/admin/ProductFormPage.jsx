@@ -7,6 +7,7 @@ import { errorMessage, fieldErrors } from '../../api/client'
 import { useAsync } from '../../components/useAsync'
 import ProductImage from '../../components/ProductImage'
 import { ConfirmDialog, ErrorState, Field, PageHeader, Spinner } from '../../components/ui'
+import { storeCategoryName } from '../../utils/constants'
 import { productSku } from '../../utils/product'
 
 const EMPTY = {
@@ -14,8 +15,11 @@ const EMPTY = {
   categoryId: '',
   description: '',
   price: '',
+  originalPrice: '',
   quantity: '',
   imageUrl: '',
+  brandId: '',
+  subcategoryId: '',
   status: true,
 }
 
@@ -34,6 +38,7 @@ export default function ProductFormPage() {
   const editing = Boolean(id)
   const navigate = useNavigate()
   const cats = useAsync(() => adminApi.categories(), [])
+  const classifications = useAsync(() => adminApi.classificationOptions(), [])
   const existing = useAsync(() => (editing ? adminApi.product(id) : Promise.resolve(null)), [id, editing])
 
   const [form, setForm] = useState(EMPTY)
@@ -56,8 +61,11 @@ export default function ProductFormPage() {
       categoryId: String(p.categoryId ?? ''),
       description: p.description ?? '',
       price: String(p.price ?? ''),
+      originalPrice: String(p.originalPrice ?? ''),
       quantity: String(p.quantity ?? ''),
       imageUrl: p.imageUrl ?? '',
+      brandId: String(p.brandId ?? ''),
+      subcategoryId: String(p.subcategoryId ?? ''),
       status: !!p.status,
     })
     setDirty(false)
@@ -78,10 +86,25 @@ export default function ProductFormPage() {
     else navigate(editing ? `/admin/products/${id}` : '/admin/products')
   }
 
-  const set = (key) => (e) => {
-    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
+  const setField = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }))
     setErrors((er) => ({ ...er, [key]: undefined }))
+    setDirty(true)
+  }
+
+  const set = (key) => (e) => setField(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value)
+
+  const changeCategory = (event) => {
+    const categoryId = event.target.value
+    setForm((current) => ({ ...current, categoryId, subcategoryId: '', brandId: '' }))
+    setErrors((current) => ({ ...current, categoryId: undefined, subcategoryId: undefined, brandId: undefined }))
+    setDirty(true)
+  }
+
+  const changeSubcategory = (event) => {
+    const subcategoryId = event.target.value
+    setForm((current) => ({ ...current, subcategoryId, brandId: '' }))
+    setErrors((current) => ({ ...current, subcategoryId: undefined, brandId: undefined }))
     setDirty(true)
   }
 
@@ -90,11 +113,26 @@ export default function ProductFormPage() {
     [cats.data, form.categoryId],
   )
 
+  const subcategories = (classifications.data?.subcategories ?? []).filter(({ categoryId }) => String(categoryId) === form.categoryId)
+  const subcategory = subcategories.find(({ id }) => String(id) === form.subcategoryId)
+  const mayKeepUnclassified = editing && !existing.data?.subcategoryId && String(existing.data?.categoryId) === form.categoryId
+  const legacyBrand = mayKeepUnclassified && !form.subcategoryId && existing.data?.brandId
+    ? { id: existing.data.brandId, name: existing.data.brand }
+    : null
+  const brands = subcategory?.brands ?? (legacyBrand ? [legacyBrand] : [])
+
   const validate = () => {
     const er = {}
     if (!form.name.trim()) er.name = 'Vui lòng nhập tên sản phẩm'
     if (!form.categoryId) er.categoryId = 'Vui lòng chọn danh mục'
-    if (!(Number(form.price) > 0)) er.price = 'Giá bán phải lớn hơn 0'
+    if (form.categoryId && !mayKeepUnclassified && !subcategory) er.subcategoryId = 'Vui lòng chọn danh mục con'
+    if (form.brandId && !brands.some(({ id }) => String(id) === form.brandId)) er.brandId = 'Hãy chọn nhãn hàng phù hợp'
+    if (!/^\d{1,12}$/.test(form.price) || Number(form.price) <= 0) {
+      er.price = 'Giá bán phải là số nguyên dương tối đa 12 chữ số'
+    }
+    if (form.originalPrice !== '' && (!/^\d{1,12}$/.test(form.originalPrice) || Number(form.originalPrice) <= Number(form.price))) {
+      er.originalPrice = 'Giá gốc phải là số nguyên tối đa 12 chữ số và cao hơn giá bán'
+    }
     if (form.quantity === '' || !Number.isInteger(Number(form.quantity)) || Number(form.quantity) < 0) {
       er.quantity = 'Số lượng tồn phải là số nguyên không âm'
     }
@@ -108,13 +146,21 @@ export default function ProductFormPage() {
     name: form.name.trim(),
     categoryId: Number(form.categoryId),
     price: Number(form.price),
+    originalPrice: Number(form.originalPrice),
     quantity: Number(form.quantity),
     imageUrl: form.imageUrl.trim() || null,
+    brandId: Number(form.brandId),
+    subcategoryId: Number(form.subcategoryId),
     description: form.description.trim() || null,
     status: form.status,
   })
 
   const save = async ({ continueAdd } = {}) => {
+    if (saving || classifications.loading) return
+    if (classifications.error) {
+      toast.error('Vui lòng tải lại danh mục con và nhãn hàng')
+      return
+    }
     if (!validate()) {
       toast.error('Vui lòng kiểm tra lại thông tin form')
       return
@@ -183,17 +229,41 @@ export default function ProductFormPage() {
               <Field label="Mã SKU" hint={editing ? 'SKU tự sinh theo mã hệ thống' : 'SKU sẽ được tạo sau khi lưu (dạng SP-12)'}>
                 <input className="input bg-slate-50" value={editing ? productSku(id) : 'Tự động sau khi lưu'} disabled readOnly />
               </Field>
-              <Field label="Danh mục sản phẩm" required error={errors.categoryId}>
-                <select className={`input ${errors.categoryId ? 'input-error' : ''}`} value={form.categoryId} onChange={set('categoryId')}>
+              <Field id="admin-product-category" label="Danh mục chính" required error={errors.categoryId}>
+                <select id="admin-product-category" className={`input ${errors.categoryId ? 'input-error' : ''}`} value={form.categoryId} onChange={changeCategory}>
                   <option value="">-- Chọn danh mục --</option>
                   {(cats.data ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {storeCategoryName(c.name)}
                       {c.status ? '' : ' (đã ẩn)'}
                     </option>
                   ))}
                 </select>
               </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="admin-product-subcategory" label="Danh mục con" required={!mayKeepUnclassified} error={errors.subcategoryId}>
+                <select id="admin-product-subcategory" className="input" value={form.subcategoryId} onChange={changeSubcategory} disabled={!form.categoryId || classifications.loading || !!classifications.error}>
+                  <option value="" disabled={!mayKeepUnclassified}>
+                    {!form.categoryId ? 'Chọn danh mục chính trước' : classifications.loading ? 'Đang tải danh mục con…' : mayKeepUnclassified ? 'Chưa phân loại' : 'Chọn danh mục con'}
+                  </option>
+                  {subcategories.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
+                </select>
+                {form.categoryId && !classifications.loading && !classifications.error && subcategories.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-600">Danh mục chính này chưa có danh mục con.</p>
+                )}
+              </Field>
+              <Field id="admin-product-brand" label="Nhãn hàng" error={errors.brandId}>
+                <select id="admin-product-brand" className="input" value={form.brandId} onChange={set('brandId')} disabled={brands.length === 0 || classifications.loading || !!classifications.error}>
+                  <option value="">{subcategory && brands.length === 0 ? 'Danh mục con chưa có nhãn hàng' : 'Chưa gán nhãn hàng'}</option>
+                  {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+                </select>
+              </Field>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <Link to="/admin/categories/classifications" target="_blank" rel="noopener" className="font-medium text-ink underline">Quản lý danh mục con và nhãn hàng</Link>
+              <button type="button" className="font-medium text-ink underline disabled:opacity-50" disabled={classifications.loading} onClick={classifications.reload}>Tải lại danh sách chọn</button>
+              {classifications.error && <p role="alert" className="text-red-700">Chưa tải được dữ liệu phân loại.</p>}
             </div>
             <Field label="Mô tả sản phẩm" error={errors.description} hint={`${form.description.length}/2000`}>
               <textarea
@@ -240,7 +310,7 @@ export default function ProductFormPage() {
                     className={`input pl-9 ${errors.imageUrl ? 'input-error' : ''}`}
                     value={form.imageUrl}
                     onChange={set('imageUrl')}
-                    placeholder="https://... hoặc /products/p01.svg"
+                    placeholder="https://... hoặc /products/p01.jpg"
                     maxLength={500}
                   />
                 </div>
@@ -263,9 +333,12 @@ export default function ProductFormPage() {
           </Section>
 
           <Section title="Giá & tồn kho">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Giá bán (đ)" required error={errors.price}>
-                <input type="number" min="1" className={`input ${errors.price ? 'input-error' : ''}`} value={form.price} onChange={set('price')} placeholder="5000" />
+                <input type="number" min="1" max="999999999999" step="1" className={`input ${errors.price ? 'input-error' : ''}`} value={form.price} onChange={set('price')} placeholder="5000" />
+              </Field>
+              <Field label="Giá gốc (đ)" error={errors.originalPrice}>
+                <input type="number" min="1" max="999999999999" step="1" className={`input ${errors.originalPrice ? 'input-error' : ''}`} value={form.originalPrice} onChange={set('originalPrice')} placeholder="Để trống nếu không giảm giá" />
               </Field>
               <Field label="Số lượng tồn kho" required error={errors.quantity}>
                 <input type="number" min="0" step="1" className={`input ${errors.quantity ? 'input-error' : ''}`} value={form.quantity} onChange={set('quantity')} placeholder="100" />
