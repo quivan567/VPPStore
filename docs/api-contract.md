@@ -85,6 +85,7 @@ Tất cả trả về **Cart** mới nhất.
 | POST | `/api/orders/checkout` | `{recipientName,phone,shippingAddress,note?,paymentMethod?}` (`COD` mặc định \| `VNPAY`) | 201 Order. Giỏ rỗng → 400. VNPAY khi chưa cấu hình → 400 (`errors.paymentMethod`). `@Transactional`: kiểm tra tồn kho, tính lại giá từ DB, trừ kho, lưu `orders`+`order_items` (`paymentMethod`, `PENDING`, `UNPAID`), **xóa giỏ Session**, rồi phát OrderPlacedEvent (order/OrderPlacedEvent) để mail/MailListener gửi email xác nhận. |
 | GET | `/api/orders/my` | – | Mảng Order của chính mình, mới nhất trước. |
 | GET | `/api/orders/my/{id}` | – | Chỉ đơn của mình (404 nếu của người khác). |
+| GET | `/api/orders/my/{id}/invoice` | – | File PDF để xem trong trình duyệt (`Content-Type: application/pdf`, `Content-Disposition: inline; filename="hoa-don-<orderCode>.pdf"`). Tiêu đề "HÓA ĐƠN BÁN HÀNG" nếu `paymentStatus = PAID`, còn lại "PHIẾU ĐẶT HÀNG". 404 nếu không phải đơn của mình, 409 nếu đơn đã hủy (lỗi trả JSON `{message}`; client cần chấp nhận `*/*`, chỉ gửi `Accept: application/pdf` thì lỗi thành 500). |
 | POST | `/api/orders/coupon-preview` | `{code}` | `{code, discount, payable, subtotal}`. Tính từ giỏ Session; kiểm tra mã active/hạn/lượt/minOrder + **chưa từng dùng bởi user hiện tại**. Không ghi nhận đã dùng. |
 
 ## 4a0. Mã giảm giá gợi ý (khách – cần đăng nhập)
