@@ -9,6 +9,7 @@ import { PAYMENT_METHOD } from '../../../utils/constants'
 import { CUSTOMER_ORDER_STAGES, customerOrderStage } from '../../../utils/customerOrder'
 import PaymentCountdown from '../../../components/PaymentCountdown'
 import PayVnpayButton from '../../../components/PayVnpayButton'
+import { useOrderRealtimeRefresh } from '../../../features/notifications/useOrderRealtimeRefresh'
 import { usePaymentCountdown } from '../../../features/payment/usePaymentCountdown'
 import { usePaymentExpiryRefresh } from '../../../features/payment/usePaymentExpiryRefresh'
 
@@ -17,6 +18,7 @@ export default function OrderDetailPage() {
   const [params] = useSearchParams()
   const { data: order, loading, error, reload } = useAsync(() => orderApi.myOrder(id), [id])
   usePaymentExpiryRefresh(Date.parse(order?.paymentDeadline), reload)
+  useOrderRealtimeRefresh(reload, { orderId: id })
   const remaining = usePaymentCountdown(order?.paymentDeadline)
 
   if (loading) return <Spinner className="py-20" label="Đang tải chi tiết đơn hàng…" />

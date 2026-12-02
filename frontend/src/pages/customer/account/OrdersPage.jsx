@@ -8,6 +8,7 @@ import ProductImage from '../../../components/ProductImage'
 import { EmptyState, ErrorState, PageHeader } from '../../../components/ui'
 import { CUSTOMER_ORDER_STAGES, customerOrderStage } from '../../../utils/customerOrder'
 import { formatDateTime, formatMoney } from '../../../utils/format'
+import { useOrderRealtimeRefresh } from '../../../features/notifications/useOrderRealtimeRefresh'
 import { usePaymentExpiryRefresh } from '../../../features/payment/usePaymentExpiryRefresh'
 import { usePaymentCountdown } from '../../../features/payment/usePaymentCountdown'
 
@@ -84,6 +85,8 @@ export default function OrdersPage() {
     return Number.isFinite(deadline) ? Math.min(earliest, deadline) : earliest
   }, Infinity)
   usePaymentExpiryRefresh(nextExpiry, reload)
+  // Admin cap nhat trang thai -> badge/list doi ngay khi dang o trang nay
+  useOrderRealtimeRefresh(reload)
   const list = filter.stages ? orders.filter(({ stage }) => filter.stages.includes(stage)) : orders
 
   return (
