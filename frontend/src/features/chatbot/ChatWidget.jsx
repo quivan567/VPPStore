@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Bot, Plus, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import { ArrowUpRight, Bot, Loader2, Plus, RotateCcw, Send, Sparkles, X } from 'lucide-react'
 import { chatApi } from '../../api/chat'
 import { catalogApi } from '../../api'
 import { localAnswer } from './localSearch'
@@ -148,7 +148,8 @@ function RichText({ text }) {
 }
 
 function ProductMiniCard({ product, onNavigate }) {
-  const { addItem, busy } = useCart()
+  const { addItem, addingProductIds } = useCart()
+  const adding = addingProductIds.has(product.id)
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2">
       <Link to={`/products/${product.id}`} onClick={onNavigate} className="shrink-0">
@@ -162,12 +163,13 @@ function ProductMiniCard({ product, onNavigate }) {
       </div>
       <button
         type="button"
-        disabled={busy}
-        onClick={() => addItem(product, 1)}
-        className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-xs font-semibold text-white hover:bg-ink-soft disabled:opacity-60"
-        aria-label={`Thêm ${product.name} vào giỏ hàng`}
+        aria-disabled={adding}
+        aria-busy={adding}
+        onClick={() => !adding && addItem(product, 1)}
+        className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 text-xs font-semibold text-white hover:bg-ink-soft aria-busy:cursor-wait"
+        aria-label={`${adding ? 'Đang thêm' : 'Thêm'} ${product.name} vào giỏ hàng`}
       >
-        <Plus size={14} /> Giỏ
+        {adding ? <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />} Giỏ
       </button>
     </div>
   )
