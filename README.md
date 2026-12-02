@@ -66,11 +66,12 @@ Nếu import thủ công, chạy `database/schema.sql` rồi nạp các file sau
 
 ## Phục vụ frontend sau khi deploy
 
-- Chạy `npm ci` và `npm run build` trong `frontend`, sau đó phục vụ thư mục `frontend/dist` qua HTTPS.
-- Trên cùng tên miền, chuyển tiếp `/api/*` và `/ws/*` tới Spring Boot. Cho phép WebSocket Upgrade và SockJS qua HTTP trên `/ws/*`.
-- Với các URL giao diện như `/account/orders` hoặc `/checkout`, trả về `index.html` nếu URL không trỏ tới tệp tĩnh. Giữ nguyên phản hồi của backend trên `/api/*` và `/ws/*`.
-- Đặt `APP_CORS_ALLOWED_ORIGINS=https://ten-mien-cua-hang` và `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` cho backend production. Nếu có nhiều tên miền được phép, phân cách các origin bằng dấu phẩy.
-- Nếu bật email hoặc VNPay, cập nhật `APP_SHOP_URL` và `VNPAY_RETURN_URL` sang địa chỉ HTTPS của cửa hàng.
+Khuyến nghị demo miễn phí: **một Web Service Docker trên Render** phục vụ React + API + WebSocket cùng domain (xem `docs/deploy-render.md`).
+
+- `Dockerfile` (thư mục gốc): build Vite → copy `frontend/dist` vào `classpath:/static` → chạy Spring Boot.
+- `SpaWebConfig` trả `index.html` cho route React; `/api/**` và `/ws/**` vẫn do backend xử lý.
+- Database: MariaDB Cloud (nghiệp vụ) + Neon Postgres/pgvector (chatbot). Ảnh upload admin: Cloudinary.
+- Đặt `APP_CORS_ALLOWED_ORIGINS`, `APP_SHOP_URL`, `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`, `VNPAY_RETURN_URL` theo URL HTTPS trên Render.
 
 ## Cấu hình thêm trong `backend/.env`
 

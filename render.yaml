@@ -1,0 +1,53 @@
+# Blueprint Render (tuy chon). Co the tao Web Service bang tay tren Dashboard.
+# Databases (MariaDB Cloud + Neon) tao ngoai Render — khai bao qua Environment Variables.
+services:
+  - type: web
+    name: vppstore
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/chat/status
+    envVars:
+      - key: SERVER_SERVLET_SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SERVER_SERVLET_SESSION_COOKIE_SAME_SITE
+        value: lax
+      # Bat buoc dien tren Dashboard (khong commit secret):
+      # DB_URL, DB_USERNAME, DB_PASSWORD
+      # PG_URL, PG_USERNAME, PG_PASSWORD
+      # APP_CORS_ALLOWED_ORIGINS, APP_SHOP_URL, VNPAY_RETURN_URL
+      # CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+      # GEMINI_API_KEY (tuy chon), VNPAY_TMN_CODE, VNPAY_HASH_SECRET (tuy chon)
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: PG_URL
+        sync: false
+      - key: PG_USERNAME
+        sync: false
+      - key: PG_PASSWORD
+        sync: false
+      - key: APP_CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: APP_SHOP_URL
+        sync: false
+      - key: VNPAY_RETURN_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-2.5-flash-lite
+      - key: VNPAY_TMN_CODE
+        sync: false
+      - key: VNPAY_HASH_SECRET
+        sync: false

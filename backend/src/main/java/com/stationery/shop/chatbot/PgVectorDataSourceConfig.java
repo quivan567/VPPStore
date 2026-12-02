@@ -24,6 +24,7 @@ public class PgVectorDataSourceConfig {
     }
 
     @Bean(name = "pgVectorDataSource")
+    @ConfigurationProperties("app.pgvector.datasource.hikari")
     public DataSource pgVectorDataSource(
             @Qualifier("pgVectorDataSourceProperties") DataSourceProperties properties) {
         return properties.initializeDataSourceBuilder().type(HikariDataSource.class).build();
