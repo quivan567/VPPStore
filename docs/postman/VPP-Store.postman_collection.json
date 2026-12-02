@@ -55,6 +55,7 @@
     },
     {
       "name": "Don hang",
+      "description": "Chay bang Postman Runner theo thu tu DH01 -> DH13 (backend dang chay). DH06 dat hang that: tru 1 ton kho san pham id=1 va tao don COD that cho an@gmail.com. Request \"Dat hang khi chua dang nhap\" co san cua nhom, khong co Tests.",
       "item": [
         {
           "name": "Dat hang khi chua dang nhap",
@@ -63,6 +64,331 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{}" },
             "url": "{{baseUrl}}/api/orders/checkout"
+          }
+        },
+        {
+          "name": "DH01 Dang nhap khach",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"an@gmail.com\",\n  \"password\": \"Customer@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DH02 Xoa gio hang",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Gio da trong\", () => pm.expect(pm.response.json().items).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart"
+          }
+        },
+        {
+          "name": "DH03 Dat hang khi gio rong",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Thong bao gio trong\", () => pm.expect(pm.response.json().message).to.eql(\"Giỏ hàng đang trống\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientName\": \"Khách Postman\",\n  \"phone\": \"0900000001\",\n  \"shippingAddress\": \"1 Võ Văn Ngân, Thủ Đức\",\n  \"paymentMethod\": \"COD\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DH04 Dat hang thieu ten nguoi nhan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Co loi truong recipientName\", () => pm.expect(pm.response.json().errors).to.have.property(\"recipientName\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0900000001\",\n  \"shippingAddress\": \"1 Võ Văn Ngân, Thủ Đức\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DH05 Them san pham 1 vao gio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Gio co 1 mon\", () => pm.expect(pm.response.json().items).to.have.lengthOf(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 1,\n  \"quantity\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "DH06 Dat hang hop le (tru kho that)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Co ma don VPP-yyyyMMdd-NNNN\", () => pm.expect(body.orderCode).to.match(/^VPP-\\d{8}-\\d{4,}$/));",
+                  "pm.test(\"Trang thai PENDING\", () => pm.expect(body.orderStatus).to.eql(\"PENDING\"));",
+                  "pm.collectionVariables.set(\"orderId\", body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientName\": \"Khách Postman\",\n  \"phone\": \"0900000001\",\n  \"shippingAddress\": \"1 Võ Văn Ngân, Thủ Đức\",\n  \"paymentMethod\": \"COD\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DH07 Lich su don cua toi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "const orderId = Number(pm.collectionVariables.get(\"orderId\"));",
+                  "pm.test(\"Co don vua tao\", () => pm.expect(list.map(o => o.id)).to.include(orderId));",
+                  "pm.test(\"Don moi nhat dung dau\", () => pm.expect(list[0].id).to.eql(orderId));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my"
+          }
+        },
+        {
+          "name": "DH08 Chi tiet don cua toi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Dung don vua tao\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"orderId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my/{{orderId}}"
+          }
+        },
+        {
+          "name": "DH09 Don khong ton tai",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my/999999"
+          }
+        },
+        {
+          "name": "DH10 Dang nhap admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@vpp.vn\",\n  \"password\": \"Admin@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DH11 Xem don cua nguoi khac",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Khong lo don ton tai\", () => pm.expect(pm.response.json().message).to.eql(\"Không tìm thấy đơn hàng\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my/{{orderId}}"
+          }
+        },
+        {
+          "name": "DH12 Dang xuat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "DH13 Dat hang sau khi dang xuat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Co thong bao\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientName\": \"Khách Postman\",\n  \"phone\": \"0900000001\",\n  \"shippingAddress\": \"1 Võ Văn Ngân, Thủ Đức\",\n  \"paymentMethod\": \"COD\"\n}"
+            }
           }
         }
       ]
