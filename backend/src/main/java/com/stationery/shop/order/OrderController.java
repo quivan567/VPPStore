@@ -72,22 +72,33 @@ public class OrderController {
         return orderService.myOrder(id);
     }
 
+    @PostMapping("/my/{id}/cancel")
+    public OrderDto cancelMyOrder(@PathVariable Long id) {
+        return orderService.cancelMyOrder(id);
+    }
+
     /**
      * Xem hoa don PDF cua don cua minh (inline: trinh duyet mo trong tab, van co filename khi luu).
-     * 404 neu khong phai don cua minh, 409 neu don da huy.
+     * 404 neu khong phai don cua minh, 409 neu don da huy, chua duyet hoac chua thanh toan.
      * Khong khai bao produces: Content-Type PDF dat trong ResponseEntity, de loi 404/409 van tra JSON
      * qua ApiExceptionHandler. Swagger mo ta kieu PDF bang @ApiResponse.
      */
-    // Gioi han: client chi gui Accept: application/pdf ma gap loi 404/409 se nhan 500, vi ApiExceptionHandler
-    // khong ghi duoc JSON; trinh duyet/axios/Postman gui */* nen khong bi.
     @GetMapping("/my/{id}/invoice")
     @ApiResponse(responseCode = "200", description = "File hóa đơn PDF",
             content = @Content(mediaType = MediaType.APPLICATION_PDF_VALUE,
                     schema = @Schema(type = "string", format = "binary")))
     @ApiResponse(responseCode = "404", description = "Không tìm thấy đơn hàng (hoặc không phải đơn của mình)")
-    @ApiResponse(responseCode = "409", description = "Đơn hàng đã hủy, không thể xuất hóa đơn")
+    @ApiResponse(responseCode = "409", description = "Đơn hàng đã hủy, chưa duyệt hoặc chưa thanh toán")
     public ResponseEntity<byte[]> invoice(@PathVariable Long id) {
-        OrderService.Invoice invoice = orderService.invoice(id);
+        return viewPdf(orderService.invoice(id));
+    }
+
+    @GetMapping("/my/{id}/confirmation")
+    public ResponseEntity<byte[]> confirmation(@PathVariable Long id) {
+        return viewPdf(orderService.confirmation(id));
+    }
+
+    private ResponseEntity<byte[]> viewPdf(OrderService.Invoice invoice) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

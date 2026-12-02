@@ -43,12 +43,13 @@ public class AdminOrderController {
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) PaymentStatus paymentStatus,
+            @RequestParam(defaultValue = "false") boolean awaitingApproval,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return orderService.list(q, status, paymentStatus, from, to, sort, page, size);
+        return orderService.list(q, status, paymentStatus, awaitingApproval, from, to, sort, page, size);
     }
 
     @GetMapping("/{id}")

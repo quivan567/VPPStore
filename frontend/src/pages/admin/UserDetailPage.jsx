@@ -32,6 +32,7 @@ import {
   Spinner,
 } from '../../components/ui'
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format'
+import { customerOrderStage } from '../../utils/customerOrder'
 
 function avatarLetter(name) {
   return (name || '?').trim().charAt(0).toUpperCase()
@@ -362,7 +363,7 @@ export default function AdminUserDetailPage() {
                       <PaymentBadge status={o.paymentStatus} />
                     </td>
                     <td className="td">
-                      <OrderStatusBadge status={o.orderStatus} />
+                      <OrderStatusBadge status={o.orderStatus} awaitingPayment={customerOrderStage(o) === 'WAITING_PAYMENT'} />
                     </td>
                     <td className="td text-right">
                       <Link to={`/admin/orders/${o.id}`} className="btn-ghost btn-sm inline-flex" aria-label={`Xem đơn ${o.orderCode}`}>

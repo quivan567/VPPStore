@@ -47,6 +47,14 @@ public class InvoicePdfRenderer {
 
     /** Tao file PDF cho 1 don. Tong cong in dung totalAmount da luu, khong tinh lai. */
     public byte[] render(OrderDto order) {
+        return render(order, documentTitle(order));
+    }
+
+    public byte[] renderConfirmation(OrderDto order) {
+        return render(order, "PHIẾU XÁC NHẬN ĐƠN HÀNG");
+    }
+
+    private byte[] render(OrderDto order, String documentTitle) {
         Font title = new Font(Fonts.BOLD, 18);
         Font heading = new Font(Fonts.BOLD, 14);
         Font normal = new Font(Fonts.REGULAR, 10);
@@ -57,12 +65,11 @@ public class InvoicePdfRenderer {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4, 40, 40, 40, 40);
         try {
-            String documentTitle = documentTitle(order);
             PdfWriter.getInstance(document, out);
             document.addTitle(documentTitle + " " + order.orderCode());
             document.open();
 
-            // 1. Tieu de: da thanh toan -> hoa don, chua thanh toan -> phieu dat hang
+            // 1. Tieu de chung tu.
             document.add(new Paragraph("VPP Store", title));
             Paragraph invoiceTitle = new Paragraph(documentTitle, heading);
             invoiceTitle.setAlignment(Element.ALIGN_CENTER);

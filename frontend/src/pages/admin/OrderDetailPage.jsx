@@ -29,8 +29,10 @@ import {
   QuantityInput,
   Spinner,
 } from '../../components/ui'
-import { ORDER_STATUS, ORDER_TRANSITIONS, PAYMENT_METHOD } from '../../utils/constants'
+import { ORDER_STATUS, PAYMENT_METHOD, availableOrderTransitions } from '../../utils/constants'
+import { isPaidVnpayOrder } from '../../utils/customerOrder'
 import { formatDateTime, formatMoney } from '../../utils/format'
+import { useAdminOrderRefresh } from './useAdminOrderRefresh'
 
 function avatarLetter(name) {
   return (name || '?').trim().charAt(0).toUpperCase()
@@ -60,6 +62,7 @@ export default function AdminOrderDetailPage() {
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
   const [editItem, setEditItem] = useState(null)
+  useAdminOrderRefresh(reload, !pending && !busy && !editItem)
 
   if (loading) {
     return (
@@ -79,20 +82,26 @@ export default function AdminOrderDetailPage() {
 
   // Don online chua thanh toan: chi cho huy (backend cung chan)
   const awaitingOnlinePayment = order.paymentMethod !== 'COD' && order.paymentStatus !== 'PAID'
-  const transitions = (ORDER_TRANSITIONS[order.orderStatus] ?? []).filter(
-    (s) => !awaitingOnlinePayment || s === 'CANCELLED',
-  )
+  const transitions = availableOrderTransitions(order)
+  const canApprove = transitions.includes('CONFIRMED')
+  const awaitingPayment = order.orderStatus === 'PENDING' && awaitingOnlinePayment
   // Don online: so tien da gui sang VNPay -> khong cho sua so luong (backend cung chan)
   const canEditItems = ['PENDING', 'CONFIRMED'].includes(order.orderStatus) && order.paymentMethod === 'COD' && order.paymentStatus !== 'PAID'
   const history = order.statusHistory ?? []
   const customerName = order.customerName || order.recipientName
 
   const requestStatusUpdate = () => {
-    if (!nextStatus) return
+    if (!transitions.includes(nextStatus)) return
     setPending(nextStatus)
   }
 
   const applyStatus = async () => {
+    if (busy) return
+    if (!transitions.includes(pending)) {
+      setPending(null)
+      toast.error('Trạng thái đơn đã thay đổi. Vui lòng kiểm tra lại đơn.')
+      return
+    }
     setBusy(true)
     try {
       const updated = await adminApi.setOrderStatus(order.id, pending, {
@@ -100,6 +109,7 @@ export default function AdminOrderDetailPage() {
         customerMessage: notifyCustomer && customerMessage.trim() ? customerMessage.trim() : undefined,
       })
       setData(updated)
+      reload({ quiet: true })
       setNextStatus('')
       setInternalNote('')
       setCustomerMessage('')
@@ -107,6 +117,7 @@ export default function AdminOrderDetailPage() {
       toast.success(`Đã cập nhật: ${ORDER_STATUS[pending].label}`)
     } catch (e) {
       toast.error(errorMessage(e))
+      reload({ quiet: true })
     } finally {
       setBusy(false)
       setPending(null)
@@ -118,6 +129,7 @@ export default function AdminOrderDetailPage() {
     try {
       const updated = await adminApi.updateOrderItem(order.id, editItem.id, editItem.quantity)
       setData(updated)
+      reload({ quiet: true })
       setEditItem(null)
       toast.success('Đã cập nhật số lượng và tổng tiền')
     } catch (e) {
@@ -150,7 +162,7 @@ export default function AdminOrderDetailPage() {
         subtitle={`Đặt lúc ${formatDateTime(order.orderDate)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={order.orderStatus} />
+            <OrderStatusBadge status={order.orderStatus} awaitingPayment={awaitingPayment} />
             <PaymentBadge status={order.paymentStatus} />
           </div>
         }
@@ -178,7 +190,7 @@ export default function AdminOrderDetailPage() {
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
                 <p className="text-xs text-slate-500">Trạng thái đơn</p>
                 <div className="mt-1">
-                  <OrderStatusBadge status={order.orderStatus} />
+                  <OrderStatusBadge status={order.orderStatus} awaitingPayment={awaitingPayment} />
                 </div>
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
@@ -385,7 +397,9 @@ export default function AdminOrderDetailPage() {
 
           <section className="card p-5">
             <h2 className="mb-1 text-base font-semibold text-ink">Cập nhật trạng thái</h2>
-            <p className="mb-4 text-xs text-slate-500">Chỉ hiển thị các bước chuyển hợp lệ tiếp theo</p>
+            <p className="mb-4 text-xs text-slate-500">
+              {canApprove ? 'Kiểm tra đơn trước khi duyệt để cửa hàng bắt đầu chuẩn bị hàng.' : 'Chỉ hiển thị các bước chuyển hợp lệ tiếp theo.'}
+            </p>
 
             {transitions.length === 0 ? (
               <div className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
@@ -393,24 +407,15 @@ export default function AdminOrderDetailPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <div>
-                  <label className="label" htmlFor="next-status">
-                    Trạng thái tiếp theo
-                  </label>
-                  <select
-                    id="next-status"
-                    className="input"
-                    value={nextStatus}
-                    onChange={(e) => setNextStatus(e.target.value)}
-                  >
-                    <option value="">-- Chọn trạng thái --</option>
-                    {transitions.map((s) => (
-                      <option key={s} value={s}>
-                        {ORDER_STATUS[s].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {!canApprove && (
+                  <div>
+                    <label className="label" htmlFor="next-status">Trạng thái tiếp theo</label>
+                    <select id="next-status" className="input" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
+                      <option value="">-- Chọn trạng thái --</option>
+                      {transitions.map((s) => <option key={s} value={s}>{ORDER_STATUS[s].label}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="label" htmlFor="internal-note">
                     Ghi chú xử lý nội bộ
@@ -432,8 +437,8 @@ export default function AdminOrderDetailPage() {
                     onChange={(e) => setNotifyCustomer(e.target.checked)}
                   />
                   <span className="text-sm text-slate-700">
-                    <span className="font-medium">Gửi thông báo cho khách</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">Lưu nội dung kèm lịch sử trạng thái</span>
+                    <span className="font-medium">Viết thông báo riêng cho khách</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">Mặc định hệ thống sẽ gửi thông báo theo trạng thái mới</span>
                   </span>
                 </label>
                 {notifyCustomer && (
@@ -451,15 +456,19 @@ export default function AdminOrderDetailPage() {
                     />
                   </div>
                 )}
-                <button
-                  type="button"
-                  className="btn-primary w-full"
-                  disabled={!nextStatus || busy}
-                  onClick={requestStatusUpdate}
-                >
-                  {busy && <Loader2 className="animate-spin" size={16} />}
-                  Cập nhật trạng thái
-                </button>
+                {canApprove ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn-primary flex-1" disabled={busy} onClick={() => setPending('CONFIRMED')}>
+                      <Check size={16} aria-hidden="true" /> Duyệt đơn
+                    </button>
+                    <button type="button" className="btn-secondary" disabled={busy} onClick={() => setPending('CANCELLED')}>Hủy đơn</button>
+                  </div>
+                ) : (
+                  <button type="button" className="btn-primary w-full" disabled={!transitions.includes(nextStatus) || busy} onClick={requestStatusUpdate}>
+                    {busy && <Loader2 className="animate-spin" size={16} />}
+                    Cập nhật trạng thái
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -479,6 +488,9 @@ export default function AdminOrderDetailPage() {
                     ? 'Đã thu tiền khi giao hàng thành công.'
                     : 'Thu tiền mặt khi giao. Tự đánh dấu đã thanh toán khi hoàn thành đơn.'}
               </p>
+              {order.orderStatus === 'CANCELLED' && isPaidVnpayOrder(order) && (
+                <p className="mt-2 text-xs font-medium text-amber-800">Kiểm tra và xử lý hoàn tiền VNPay thủ công.</p>
+              )}
             </div>
           </section>
         </div>
@@ -486,7 +498,7 @@ export default function AdminOrderDetailPage() {
 
       <ConfirmDialog
         open={!!pending}
-        title="Xác nhận cập nhật trạng thái"
+        title={pending === 'CONFIRMED' ? 'Duyệt đơn hàng' : 'Xác nhận cập nhật trạng thái'}
         message={
           pending === 'CANCELLED'
             ? order.paymentStatus === 'PAID' && order.paymentMethod !== 'COD'
@@ -496,12 +508,14 @@ export default function AdminOrderDetailPage() {
               ? order.paymentMethod === 'COD'
                 ? 'Đơn hàng sẽ được đánh dấu hoàn thành và đã thanh toán (COD). Bạn có chắc chắn?'
                 : 'Đơn hàng sẽ được đánh dấu hoàn thành. Bạn có chắc chắn?'
-              : `Chuyển đơn hàng sang trạng thái "${ORDER_STATUS[pending]?.label}"?`
+              : pending === 'CONFIRMED'
+                ? 'Đơn sẽ chuyển sang Đang chuẩn bị hàng và khách sẽ nhận thông báo.'
+                : `Chuyển đơn hàng sang trạng thái "${ORDER_STATUS[pending]?.label}"?`
         }
         danger={pending === 'CANCELLED'}
         loading={busy}
-        confirmText="Xác nhận"
-        onClose={() => setPending(null)}
+        confirmText={pending === 'CONFIRMED' ? 'Duyệt đơn' : 'Xác nhận'}
+        onClose={() => { if (!busy) setPending(null) }}
         onConfirm={applyStatus}
       />
     </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Tags, TicketPercent, Users, X } from 'lucide-react'
+import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Percent, Tags, TicketPercent, Users, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import RouteContent from '../routes/RouteContent'
@@ -10,6 +10,7 @@ const NAV = [
   { to: '/admin/products', label: 'Quản lý sản phẩm', icon: Boxes },
   { to: '/admin/categories', label: 'Quản lý danh mục', icon: Tags },
   { to: '/admin/orders', label: 'Quản lý đơn hàng', icon: ClipboardList },
+  { to: '/admin/promotions', label: 'Sự kiện khuyến mãi', icon: Percent },
   { to: '/admin/coupons', label: 'Mã giảm giá', icon: TicketPercent },
   { to: '/admin/users', label: 'Quản lý khách hàng', icon: Users },
   { to: '/admin/tracking', label: 'Báo cáo thống kê', icon: Activity },

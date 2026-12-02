@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   BadgeCheck,
   BookOpen,
   ChevronDown,
-  ChevronRight,
   ClipboardList,
   LayoutDashboard,
+  LogIn,
   LogOut,
   Mail,
   MapPin,
@@ -16,22 +16,25 @@ import {
   Sparkles,
   Truck,
   User as UserIcon,
+  UserPlus,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { catalogApi } from '../api'
+import AccountIdentity, { AccountAvatar } from '../components/AccountIdentity'
 import CartPreview from '../components/CartPreview'
 import NotificationBell from '../components/NotificationBell'
 import { useAsync } from '../components/useAsync'
+import { useHeaderPopover } from '../components/useHeaderPopover'
 import { useAuth } from '../context/AuthContext'
 import WinterSnow from '../components/WinterSnow'
 import { PROMOTION_PATH, PROMOTION_TITLE, SHOP_NAME, storeCategoryName } from '../utils/constants'
 import { trackEvent } from '../utils/tracking'
 import ChatWidget from '../features/chatbot/ChatWidget'
+import { StoreNotificationsProvider } from '../features/notifications/NotificationContext'
 import RouteContent from '../routes/RouteContent'
 
 const SUPPORT_PHONE = '0900 000 001'
 const SUPPORT_LINK = 'tel:0900000001'
-const headerAction = 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-ink transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:px-3'
 
 function Logo({ light = false }) {
   return (
@@ -77,87 +80,75 @@ function SearchBox({ className = '', compact = false }) {
   )
 }
 
-function AccountMenu() {
+function AccountMenu({ compact, activePanel, setActivePanel }) {
   const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
-  const { key } = useLocation()
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  const trigger = useRef(null)
-
-  useEffect(() => setOpen(false), [key])
-
-  useEffect(() => {
-    if (!open) return
-    const onDoc = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [open])
-
-  if (!user) {
-    return (
-      <NavLink to="/login" className={headerAction} aria-label="Đăng nhập / Đăng ký">
-        <UserIcon size={21} className="shrink-0" aria-hidden="true" />
-        <span className="hidden flex-col whitespace-nowrap leading-tight md:flex">
-          <span>Đăng nhập / Đăng ký</span>
-          <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-slate-600">
-            Tài khoản của tôi
-            <ChevronRight size={13} aria-hidden="true" />
-          </span>
-        </span>
-      </NavLink>
-    )
-  }
+  const { open, close, wrapperProps, triggerProps } = useHeaderPopover('account', activePanel, setActivePanel)
 
   const handleLogout = async () => {
-    setOpen(false)
+    close()
     await logout()
     toast.success('Đã đăng xuất')
     navigate('/')
   }
   const item = 'flex w-full items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-paper'
+  const fullName = user?.fullName?.trim()
+  const label = user ? fullName || 'Tài khoản' : 'Đăng nhập / Đăng ký'
+  const shortName = fullName?.split(/\s+/).slice(-2).join(' ') || 'Tài khoản'
 
   return (
-    <div className="relative" ref={ref} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-    }} onKeyDown={(event) => {
-      if (event.key === 'Escape' && open) {
-        setOpen(false)
-        trigger.current?.focus()
-      }
-    }}>
+    <div {...wrapperProps} className="relative">
       <button
         type="button"
-        ref={trigger}
-        onClick={() => setOpen((o) => !o)}
-        className={headerAction}
-        aria-expanded={open}
+        {...triggerProps}
+        className="store-header-action"
+        aria-label={label}
+        title={compact ? label : undefined}
         aria-controls="store-account-links"
       >
-        <UserIcon size={22} aria-hidden="true" />
-        <span className="sr-only md:not-sr-only md:whitespace-nowrap">Tài khoản</span>
-        <ChevronDown size={13} className="hidden md:block" aria-hidden="true" />
+        {user
+          ? <AccountAvatar user={user} className="size-[22px] text-xs" />
+          : <UserIcon size={22} className="shrink-0" aria-hidden="true" />}
+        {!compact && (user
+          ? (
+            <span className="hidden w-32 shrink-0 text-left lg:block">
+              <span className="block text-xs font-medium leading-4">Xin chào,</span>
+              <span className="block truncate leading-5">{shortName}</span>
+            </span>
+          )
+          : <span className="hidden min-w-0 leading-tight lg:block">Đăng nhập <span className="block">Đăng ký</span></span>)}
       </button>
-      <div id="store-account-links" hidden={!open} className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-        <div className="border-b border-slate-100 px-4 py-2.5">
-          <p className="truncate text-sm font-semibold text-slate-800">{user.fullName}</p>
-          <p className="truncate text-xs text-slate-500">{user.email}</p>
-          <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-ink">{isAdmin ? 'Quản trị viên' : 'Khách hàng'}</p>
-        </div>
-        {isAdmin && (
-          <Link to="/admin" className={item} onClick={() => setOpen(false)}>
-            <LayoutDashboard size={16} /> Trang quản trị
-          </Link>
+      <div id="store-account-links" hidden={!open} className="absolute top-full right-0 z-40 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+        {user ? (
+          <>
+            <div className="border-b border-slate-100 px-4 py-3">
+              <AccountIdentity user={user} onEdit={close} wrapName />
+            </div>
+            {isAdmin && (
+              <Link to="/admin" className={item} onClick={close}>
+                <LayoutDashboard size={16} /> Trang quản trị
+              </Link>
+            )}
+            <Link to="/account" className={item} onClick={close}>
+              <UserIcon size={16} aria-hidden="true" /> Tài khoản của tôi
+            </Link>
+            <Link to="/account/orders" className={item} onClick={close}>
+              <ClipboardList size={16} /> Đơn hàng của tôi
+            </Link>
+            <button type="button" className={`${item} text-red-600`} onClick={handleLogout}>
+              <LogOut size={16} /> Đăng xuất
+            </button>
+          </>
+        ) : (
+          <>
+            <Link to="/login" className={item} onClick={close}>
+              <LogIn size={16} aria-hidden="true" /> Đăng nhập
+            </Link>
+            <Link to="/register" className={item} onClick={close}>
+              <UserPlus size={16} aria-hidden="true" /> Đăng ký
+            </Link>
+          </>
         )}
-        <Link to="/account" className={item} onClick={() => setOpen(false)}>
-          <UserIcon size={16} /> Thông tin cá nhân
-        </Link>
-        <Link to="/account/orders" className={item} onClick={() => setOpen(false)}>
-          <ClipboardList size={16} /> Đơn hàng của tôi
-        </Link>
-        <button type="button" className={`${item} text-red-600`} onClick={handleLogout}>
-          <LogOut size={16} /> Đăng xuất
-        </button>
       </div>
     </div>
   )
@@ -180,7 +171,7 @@ function StoreAnnouncements() {
 
   return (
     <div
-      className="grid"
+      className="grid h-full"
       role="region"
       aria-label="Thông tin từ VPP Store"
       onFocusCapture={(event) => setKeyboardFocused(event.target.matches(':focus-visible'))}
@@ -223,12 +214,13 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
   const compactBoundaryRef = useRef(null)
   const [pastHeader, setPastHeader] = useState(false)
   const compact = sticky && pastHeader
+  const [activePanel, setActivePanel] = useState(null)
   const [openCategory, setOpenCategory] = useState(null)
   const navigationRef = useRef(null)
   const categoryTrigger = useRef(null)
   const firstTypeLink = useRef(null)
   const { data: categories } = useAsync(() => catalogApi.categories(), [])
-  const { data: classifications } = useAsync(() => catalogApi.classifications(), [])
+  const { data: classifications, loading: classificationsLoading } = useAsync(() => catalogApi.classifications(), [])
   const activeCategory = pathname === '/products' ? params.get('categoryId') : null
   const activeType = activeCategory ? params.get('productType') : null
   const promotionActive = pathname === '/products' && params.get('onSale') === 'true'
@@ -244,6 +236,7 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
   ]
 
   useEffect(() => setOpenCategory(null), [key, compact])
+  useEffect(() => setActivePanel(null), [key, compact])
 
   useEffect(() => {
     if (!openCategory) return
@@ -255,7 +248,7 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [openCategory])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!sticky) {
       setPastHeader(false)
       return undefined
@@ -280,7 +273,7 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
 
   return (
     <>
-      <div className="store-announcement relative px-10 py-1.5 text-center text-xs font-medium leading-5 text-white">
+      <div className="store-announcement relative px-10 text-center text-xs font-medium leading-4 text-white sm:leading-5">
         {sticky && <span ref={compactBoundaryRef} className="pointer-events-none absolute top-[calc(100%+var(--store-header-upper-height))] left-0" aria-hidden="true" />}
         <StoreAnnouncements />
         {showSnow && (
@@ -303,18 +296,14 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
           <div className="store-header-grid relative mx-auto grid max-w-7xl items-center gap-x-2 px-4 md:gap-x-3">
             <div className="store-header-brand min-w-0"><Logo /></div>
             <SearchBox className="store-header-search min-w-0" compact={compact} />
-            <div className="store-header-utilities flex items-center justify-self-end">
-              <a href="#store-location" className={headerAction} aria-label="Vị trí cửa hàng">
-                <MapPin size={19} aria-hidden="true" />
-                <span className="hidden whitespace-nowrap lg:inline">Cửa hàng</span>
-              </a>
-              <div className="md:border-l md:border-slate-200 md:pl-1">
-                <AccountMenu />
-              </div>
-            </div>
-            <div className={`store-header-cart flex items-center gap-1 ${compact ? '' : 'md:border-l md:border-slate-200 md:pl-1'}`}>
-              <CartPreview compact={compact} />
-              <NotificationBell compact={compact} />
+            <a href="#store-location" className="store-header-location store-header-action" aria-label="Vị trí cửa hàng">
+              <MapPin size={22} className="shrink-0" aria-hidden="true" />
+              <span className="hidden min-w-0 truncate lg:block">Cửa hàng</span>
+            </a>
+            <div className={`store-header-actions relative flex items-center gap-1 ${compact ? '' : 'lg:gap-0 lg:divide-x lg:divide-slate-200 lg:border-l lg:border-slate-200'}`}>
+              <CartPreview compact={compact} activePanel={activePanel} setActivePanel={setActivePanel} />
+              <NotificationBell compact={compact} activePanel={activePanel} setActivePanel={setActivePanel} />
+              <AccountMenu compact={compact} activePanel={activePanel} setActivePanel={setActivePanel} />
             </div>
             <ul aria-label="Thông tin mua hàng" className="store-header-benefits hidden items-center gap-x-4 self-start whitespace-nowrap pl-0.5 text-sm font-medium leading-5 text-slate-700 md:flex">
               <li className="inline-flex items-center gap-1.5">
@@ -327,7 +316,7 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
               </li>
             </ul>
 
-            <nav ref={navigationRef} className="store-header-navigation relative flex min-w-0 items-center gap-2 self-stretch text-ink lg:gap-3" aria-label="Điều hướng cửa hàng" onPointerLeave={(event) => {
+            <nav ref={navigationRef} className="store-header-navigation relative flex min-w-0 items-center self-stretch text-ink" aria-label="Điều hướng cửa hàng" onPointerLeave={(event) => {
               if (event.pointerType === 'mouse' && !openCategory?.keyboard && !document.activeElement?.closest('#store-category-types')) {
                 setOpenCategory(null)
               }
@@ -337,7 +326,7 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
                 categoryTrigger.current?.focus()
               }
             }}>
-              <ul className="flex h-full min-w-0 items-center gap-1 overflow-x-auto py-1 [scrollbar-width:thin] lg:gap-2" onScroll={() => setOpenCategory(null)}>
+              <ul className={`flex h-full min-w-0 items-center gap-1 overflow-x-auto py-1 [scrollbar-width:thin] lg:gap-2 ${compact ? '' : 'mx-auto'}`} onScroll={() => setOpenCategory(null)}>
                 {shortcuts.map(({ to, label, active, types }) => (
                   <li
                     key={to}
@@ -355,10 +344,11 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
                     <Link
                       to={to}
                       aria-current={active && !activeType ? 'page' : undefined}
-                      className={`store-nav-control inline-flex min-h-9 items-center whitespace-nowrap pl-4 text-sm font-semibold ${types?.length ? 'pr-1' : 'pr-4'}`}
+                      className={`store-nav-control inline-flex min-h-9 items-center whitespace-nowrap pl-4 text-sm font-semibold ${types?.length || (types && classificationsLoading) ? 'pr-1' : 'pr-4'}`}
                     >
                       {label}
                     </Link>
+                    {types && classificationsLoading && <span className="size-9" aria-hidden="true" />}
                     {!!types?.length && (
                       <button
                         type="button"
@@ -380,25 +370,27 @@ function Header({ showSnow, snowEnabled, onToggleSnow, sticky }) {
                     )}
                   </li>
                 ))}
+                <li className="flex shrink-0 items-center">
+                  <Link
+                    to={PROMOTION_PATH}
+                    aria-current={promotionActive ? 'page' : undefined}
+                    aria-label={PROMOTION_TITLE}
+                    title={PROMOTION_TITLE}
+                    data-highlighted={promotionActive}
+                    data-promotion="true"
+                    className="store-nav-item store-nav-control inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold motion-safe:transition-colors lg:px-4"
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === 'mouse') setOpenCategory(null)
+                    }}
+                  >
+                    <picture className="shrink-0">
+                      <source media="(prefers-reduced-motion: reduce)" srcSet="/images/promotion-flame.png" />
+                      <img src="/images/promotion-flame.gif" alt="" width={15} height={17} className="block h-auto w-5" />
+                    </picture>
+                    <span>{PROMOTION_TITLE}</span>
+                  </Link>
+                </li>
               </ul>
-              <Link
-                to={PROMOTION_PATH}
-                aria-current={promotionActive ? 'page' : undefined}
-                aria-label={PROMOTION_TITLE}
-                title={PROMOTION_TITLE}
-                data-highlighted={promotionActive}
-                data-promotion="true"
-                className={`store-nav-item store-nav-control inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold motion-safe:transition-colors lg:px-4 ${compact ? 'ml-auto' : ''}`}
-                onPointerEnter={(event) => {
-                  if (event.pointerType === 'mouse') setOpenCategory(null)
-                }}
-              >
-                <picture className="shrink-0">
-                  <source media="(prefers-reduced-motion: reduce)" srcSet="/images/promotion-flame.png" />
-                  <img src="/images/promotion-flame.gif" alt="" width={15} height={17} className="block h-auto w-5" />
-                </picture>
-                <span>{PROMOTION_TITLE}</span>
-              </Link>
               {openCategory && (
                 <ul
                   id="store-category-types"
@@ -493,14 +485,16 @@ export default function CustomerLayout() {
   const [snowEnabled, setSnowEnabled] = useState(false)
 
   return (
-    <div className="storefront flex min-h-screen flex-col" data-orders-list={isOrdersList}>
-      <Header sticky={!isOrdersList} showSnow={showSnow} snowEnabled={snowEnabled} onToggleSnow={() => setSnowEnabled((enabled) => !enabled)} />
-      {showSnow && snowEnabled && <WinterSnow />}
-      <main className={`w-full flex-1 ${isAuth ? 'auth-main flex flex-col' : isHome ? '' : 'mx-auto max-w-7xl px-4 py-6'}`}>
-        <RouteContent><Outlet /></RouteContent>
-      </main>
-      <Footer footerRef={footerRef} />
-      <ChatWidget footerRef={footerRef} />
-    </div>
+    <StoreNotificationsProvider>
+      <div className="storefront flex min-h-screen flex-col" data-orders-list={isOrdersList}>
+        <Header sticky={!isOrdersList} showSnow={showSnow} snowEnabled={snowEnabled} onToggleSnow={() => setSnowEnabled((enabled) => !enabled)} />
+        {showSnow && snowEnabled && <WinterSnow />}
+        <main className={`w-full flex-1 ${isAuth ? 'auth-main flex flex-col' : isHome ? '' : 'mx-auto max-w-7xl px-4 py-6'}`}>
+          <RouteContent><Outlet /></RouteContent>
+        </main>
+        <Footer footerRef={footerRef} />
+        <ChatWidget footerRef={footerRef} />
+      </div>
+    </StoreNotificationsProvider>
   )
 }

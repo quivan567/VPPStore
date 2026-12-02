@@ -31,7 +31,7 @@ export default function PaymentResultPage() {
           {ok ? 'Thanh toán thành công!' : 'Thanh toán chưa thành công'}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          {ok ? 'Cảm ơn bạn! Đơn hàng đã được thanh toán qua VNPay và đang chờ cửa hàng xác nhận.' : data.message}
+          {ok ? 'Đơn hàng đã thanh toán qua VNPay. Mở chi tiết để xem tình trạng xử lý và chứng từ của đơn.' : data.message}
         </p>
         {data.orderCode && (
           <p className="mt-4 inline-block rounded-lg bg-paper px-4 py-2 text-sm text-ink">

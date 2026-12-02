@@ -70,7 +70,7 @@ public class NotificationService {
     public void notifyOrderPlaced(Order order) {
         String method = order.getPaymentMethod();
         String body = "COD".equalsIgnoreCase(method)
-                ? "Đơn hàng " + order.getOrderCode() + " đã được tạo. Cửa hàng sẽ sớm xác nhận đơn của bạn."
+                ? "Đơn hàng " + order.getOrderCode() + " đã được tạo và đang chờ cửa hàng xác nhận."
                 : "Đơn hàng " + order.getOrderCode() + " đã được tạo. Vui lòng hoàn tất thanh toán VNPay để cửa hàng xử lý đơn.";
         save(order.getUser(), order, NotificationType.ORDER_PLACED, "Đặt hàng thành công", body);
     }
@@ -78,8 +78,11 @@ public class NotificationService {
     /** Thanh toan VNPay thanh cong (chi goi lan dau don chuyen sang PAID). */
     @Transactional
     public void notifyPaymentSuccess(Order order) {
-        save(order.getUser(), order, NotificationType.PAYMENT_SUCCESS, "Thanh toán thành công",
-                "Đơn hàng " + order.getOrderCode() + " đã thanh toán qua VNPay thành công. Cửa hàng sẽ sớm xác nhận đơn.");
+        String body = order.getOrderStatus() == OrderStatus.CANCELLED
+                ? "Cửa hàng đã nhận thanh toán VNPay cho đơn " + order.getOrderCode()
+                        + " sau khi đơn bị hủy. Vui lòng liên hệ cửa hàng để được hỗ trợ hoàn tiền."
+                : "Đơn hàng " + order.getOrderCode() + " đã thanh toán qua VNPay thành công và đang chờ cửa hàng xác nhận.";
+        save(order.getUser(), order, NotificationType.PAYMENT_SUCCESS, "Thanh toán thành công", body);
     }
 
     /**
@@ -115,8 +118,8 @@ public class NotificationService {
 
     private static String label(OrderStatus s) {
         return switch (s) {
-            case PENDING -> "Chờ xác nhận";
-            case CONFIRMED -> "Đã xác nhận";
+            case PENDING -> "Chờ duyệt";
+            case CONFIRMED -> "Đang chuẩn bị hàng";
             case SHIPPING -> "Đang giao hàng";
             case COMPLETED -> "Đã hoàn thành";
             case CANCELLED -> "Đã hủy";

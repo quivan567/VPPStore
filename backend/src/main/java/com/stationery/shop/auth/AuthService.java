@@ -18,12 +18,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -109,6 +111,17 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             throw ApiException.field(HttpStatus.CONFLICT, "email", EMAIL_TAKEN);
         }
+        return UserDto.from(user);
+    }
+
+    @Transactional
+    public UserDto updateAvatar(Long userId, MultipartFile file) {
+        User user = load(userId);
+        if (!user.isStatus()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa");
+        }
+        user.setAvatarImage(AvatarImage.prepare(file));
+        user.setAvatarVersion(UUID.randomUUID().toString());
         return UserDto.from(user);
     }
 

@@ -6,11 +6,11 @@ export const CUSTOMER_ORDER_STAGES = {
   },
   PENDING: {
     label: 'Chờ xác nhận',
-    description: 'Cửa hàng đã nhận đơn và đang chờ xác nhận.',
+    description: 'Cửa hàng đã nhận đơn. Bạn có thể hủy trước khi cửa hàng xác nhận và bắt đầu chuẩn bị hàng.',
     style: 'bg-blue-50 text-ink',
   },
   CONFIRMED: {
-    label: 'Đang chuẩn bị',
+    label: 'Đang chuẩn bị hàng',
     description: 'Cửa hàng đang chuẩn bị sản phẩm để bàn giao cho đơn vị vận chuyển.',
     style: 'bg-blue-50 text-ink',
   },
@@ -36,4 +36,15 @@ export function customerOrderStage(order) {
     return 'WAITING_PAYMENT'
   }
   return order.orderStatus
+}
+
+export function customerOrderDocument(order) {
+  if (!['CONFIRMED', 'SHIPPING', 'COMPLETED'].includes(order.orderStatus)) return null
+  if (order.paymentStatus === 'PAID') return { path: 'invoice', label: 'Xem hóa đơn' }
+  if (order.paymentMethod === 'COD') return { path: 'confirmation', label: 'Xem phiếu xác nhận đơn hàng' }
+  return null
+}
+
+export function isPaidVnpayOrder(order) {
+  return order.paymentMethod === 'VNPAY' && order.paymentStatus === 'PAID'
 }

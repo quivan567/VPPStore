@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
@@ -12,6 +13,7 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @NoArgsConstructor
+@DynamicUpdate
 public class User {
 
     @Id
@@ -33,6 +35,13 @@ public class User {
 
     @Column(length = 255)
     private String address;
+
+    @Lob
+    @Column(name = "avatar_image", columnDefinition = "MEDIUMBLOB")
+    private byte[] avatarImage;
+
+    @Column(name = "avatar_version", length = 36)
+    private String avatarVersion;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

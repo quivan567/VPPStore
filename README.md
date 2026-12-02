@@ -64,6 +64,14 @@ Nếu import thủ công, chạy `database/schema.sql` rồi nạp các file sau
 2. `database/seed-demo-accounts.sql` nạp các tài khoản demo hiện có trong dự án và giữ nguyên tài khoản đã tồn tại.
 3. `database/seed-test-coupons.sql` nạp bốn mã coupon hiện có. Hạn dùng tính từ ngày tạo trên mỗi máy. Mã đã tồn tại giữ nguyên cài đặt và lượt dùng.
 
+## Phục vụ frontend sau khi deploy
+
+- Chạy `npm ci` và `npm run build` trong `frontend`, sau đó phục vụ thư mục `frontend/dist` qua HTTPS.
+- Trên cùng tên miền, chuyển tiếp `/api/*` và `/ws/*` tới Spring Boot. Cho phép WebSocket Upgrade và SockJS qua HTTP trên `/ws/*`.
+- Với các URL giao diện như `/account/orders` hoặc `/checkout`, trả về `index.html` nếu URL không trỏ tới tệp tĩnh. Giữ nguyên phản hồi của backend trên `/api/*` và `/ws/*`.
+- Đặt `APP_CORS_ALLOWED_ORIGINS=https://ten-mien-cua-hang` và `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` cho backend production. Nếu có nhiều tên miền được phép, phân cách các origin bằng dấu phẩy.
+- Nếu bật email hoặc VNPay, cập nhật `APP_SHOP_URL` và `VNPAY_RETURN_URL` sang địa chỉ HTTPS của cửa hàng.
+
 ## Cấu hình thêm trong `backend/.env`
 
 Không điền vẫn chạy được. Thiếu key thì chatbot tìm theo từ khóa, chỉ thanh toán COD, và không gửi email.

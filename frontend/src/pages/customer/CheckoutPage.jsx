@@ -33,6 +33,7 @@ export default function CheckoutPage() {
   const vnpayEnabled = Boolean(paymentConfig.data?.vnpayEnabled)
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState(null)
+  const [priceNotice, setPriceNotice] = useState(null)
   const [applyingCoupon, setApplyingCoupon] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [applyingCode, setApplyingCode] = useState(null)
@@ -56,11 +57,14 @@ export default function CheckoutPage() {
     return Object.keys(er).length === 0
   }
 
+  const payable = coupon?.payable ?? cart.totalAmount
+
   const submit = async (e) => {
     e.preventDefault()
     if (submitLock.current || done || applyingCoupon || !validate()) return
     submitLock.current = true
     setSubmitting(true)
+    setPriceNotice(null)
     try {
       const order = await orderApi.checkout({
         recipientName: form.recipientName.trim(),
@@ -69,6 +73,7 @@ export default function CheckoutPage() {
         note: form.note.trim(),
         paymentMethod,
         couponCode: coupon?.code || null,
+        expectedTotal: payable,
       })
       trackEvent('purchase', { orderId: order.id, total: order.totalAmount, paymentMethod })
       setDone(true)
@@ -86,11 +91,26 @@ export default function CheckoutPage() {
       toast.success('Đặt hàng thành công!')
       navigate(`/order-success/${order.id}`, { replace: true, state: { order } })
     } catch (err) {
-      submitLock.current = false
-      setErrors(fieldErrors(err))
-      toast.error(errorMessage(err))
-      void refresh({ quiet: true })
+      const fields = fieldErrors(err)
+      setErrors(fields)
+      if (fields.expectedTotal) {
+        setPriceNotice(fields.expectedTotal)
+        await refresh({ quiet: true })
+        if (coupon) {
+          try {
+            setCoupon(await orderApi.previewCoupon(coupon.code))
+          } catch (quoteError) {
+            setCoupon(null)
+            setErrors({ couponCode: errorMessage(quoteError) })
+          }
+        }
+      } else {
+        if (fields.couponCode) setCoupon(null)
+        toast.error(errorMessage(err))
+        await refresh({ quiet: true })
+      }
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }
@@ -123,12 +143,10 @@ export default function CheckoutPage() {
     setErrors((er) => ({ ...er, couponCode: undefined }))
   }
 
-  const payable = coupon?.payable ?? cart.totalAmount
-
   return (
     <div>
       <PageHeader title="Thanh toán" subtitle="Kiểm tra thông tin nhận hàng và xác nhận đặt hàng" />
-      <form onSubmit={submit} aria-busy={submitting || done} className="grid gap-6 lg:grid-cols-[1fr_380px]" noValidate>
+      <form onSubmit={submit} aria-busy={submitting || done} className="store-summary-grid" noValidate>
         <div className="space-y-6">
           <section className="card p-5">
             <h2 className="mb-4 text-base font-semibold text-slate-800">Thông tin nhận hàng</h2>
@@ -273,6 +291,7 @@ export default function CheckoutPage() {
                 <span className="text-xl font-extrabold text-red-600">{formatMoney(payable)}</span>
               </div>
             </div>
+            {priceNotice && <p role="alert" className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{priceNotice}</p>}
             <button type="submit" disabled={submitting || done || applyingCoupon} className="btn-primary mt-5 w-full py-3">
               {(submitting || done) && <Loader2 className="motion-safe:animate-spin" size={17} aria-hidden="true" />}
               {done && paymentMethod === 'VNPAY' ? 'Đang mở VNPay…'

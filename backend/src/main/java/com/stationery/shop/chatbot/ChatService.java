@@ -6,6 +6,7 @@ import com.stationery.shop.chatbot.ChatDtos.ChatStatus;
 import com.stationery.shop.chatbot.ChatDtos.ProductCard;
 import com.stationery.shop.auth.CurrentUser;
 import com.stationery.shop.entity.Product;
+import com.stationery.shop.promotion.EffectivePrices;
 import com.stationery.shop.repository.ProductRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -155,13 +157,14 @@ public class ChatService {
             return null;
         }
 
+        var prices = EffectivePrices.load(productRepository, available.keySet());
         Set<Long> candidateIds = new LinkedHashSet<>(); // gợi ý
         StringBuilder context = new StringBuilder(); // san pham lien quan hien thi trong prompt
         for (Long id : retrievedIds) {
             Product product = available.get(id);
             if (product != null) {
                 candidateIds.add(id);
-                context.append("[Mã ").append(id).append("] ").append(ProductIndexer.productText(product)).append('\n');
+                context.append("[Mã ").append(id).append("] ").append(ProductIndexer.productText(product, prices.getOrDefault(id, product.getPrice()))).append('\n');
             }
         }
 
@@ -189,7 +192,7 @@ public class ChatService {
             return null;
         }
         suggested = suggested.stream().limit(MAX_CARDS).toList();
-        List<ProductCard> cards = toCards(suggested);
+        List<ProductCard> cards = toCards(suggested, prices);
         if (cards.size() != suggested.size()) {
             return null;
         }
@@ -217,22 +220,25 @@ public class ChatService {
         return ids;
     }
 
-    private List<ProductCard> toCards(List<Long> ids) {
+    private List<ProductCard> toCards(List<Long> ids, Map<Long, BigDecimal> prices) {
         if (ids.isEmpty()) {
             return List.of();
         }
         Map<Long, Product> byId = productRepository.findActiveInStockByIds(ids).stream()
                 .collect(Collectors.toMap(Product::getId, p -> p));
-        return ids.stream().map(byId::get).filter(Objects::nonNull).map(ChatService::card).toList();
+        return ids.stream().map(byId::get).filter(Objects::nonNull).map(product -> card(product, prices)).toList();
     }
 
-    private static ProductCard card(Product p) {
-        return new ProductCard(p.getId(), p.getName(), p.getPrice(), p.getImageUrl(), p.getCategory().getName());
+    private static ProductCard card(Product p, Map<Long, BigDecimal> prices) {
+        return new ProductCard(p.getId(), p.getName(), prices.getOrDefault(p.getId(), p.getPrice()), p.getImageUrl(), p.getCategory().getName());
     }
 
     // ------------------------------------------------------------ Fallback
     private ChatReply answerWithKeywords(String conversationId, String message) {
-        var result = KeywordSearch.search(message, productRepository.findAllActiveInStock(), MAX_CARDS);
+        var available = productRepository.findAllActiveInStock();
+        var prices = EffectivePrices.load(productRepository, available.stream().map(Product::getId).toList());
+        var result = KeywordSearch.search(message, available, MAX_CARDS,
+                product -> prices.getOrDefault(product.getId(), product.getPrice()));
         String text;
         if (result.greeting()) {
             text = "Xin chào! Mình là trợ lý của cửa hàng văn phòng phẩm. Bạn đang cần tìm bút, vở, giấy hay dụng cụ văn phòng? "
@@ -245,11 +251,11 @@ public class ChatService {
             StringBuilder sb = new StringBuilder("Mình tìm được " + result.products().size()
                     + " sản phẩm có thể phù hợp với bạn:\n");
             for (Product p : result.products()) {
-                sb.append("• ").append(p.getName()).append(" - ").append(money.format(p.getPrice())).append("đ\n");
+                sb.append("• ").append(p.getName()).append(" - ").append(money.format(prices.getOrDefault(p.getId(), p.getPrice()))).append("đ\n");
             }
             text = sb.toString().trim();
         }
-        return new ChatReply(conversationId, text, result.products().stream().map(ChatService::card).toList(),
+        return new ChatReply(conversationId, text, result.products().stream().map(product -> card(product, prices)).toList(),
                 "fallback");
     }
 

@@ -1,9 +1,13 @@
 package com.stationery.shop.order;
 
 import com.stationery.shop.entity.PaymentMethod;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
 
 /**
  * Body cua POST /api/orders/checkout. Quy tac validate khop voi CheckoutPage o frontend.
@@ -29,7 +33,15 @@ public record CheckoutRequest(
         String paymentMethod,
 
         @Size(max = 30, message = "Mã giảm giá tối đa 30 ký tự")
-        String couponCode) {
+        String couponCode,
+
+        @PositiveOrZero @Digits(integer = 16, fraction = 0)
+        BigDecimal expectedTotal) {
+
+    public CheckoutRequest(String recipientName, String phone, String shippingAddress, String note,
+                           String paymentMethod, String couponCode) {
+        this(recipientName, phone, shippingAddress, note, paymentMethod, couponCode, null);
+    }
 
     public PaymentMethod resolvedPaymentMethod() {
         return paymentMethod == null ? PaymentMethod.COD : PaymentMethod.valueOf(paymentMethod);

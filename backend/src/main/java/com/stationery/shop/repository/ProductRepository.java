@@ -10,12 +10,57 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    String SALE_FILTER = " and (:onSale = false or p.originalPrice > p.price) ";
+    String ACTIVE_OFFER = """
+            offer.salePrice < p.price and offer.campaign.enabled = true
+            and offer.campaign.startsAt <= :pricingTime and offer.campaign.endsAt > :pricingTime
+            """;
+
+    String EFFECTIVE_PRICE = """
+            coalesce((select min(offer.salePrice) from PromotionItem offer
+                where offer.product.id = p.id and
+            """ + ACTIVE_OFFER + "), p.price) ";
+
+    String SALE_FILTER = " and (:onSale = false or p.originalPrice > p.price or " + EFFECTIVE_PRICE + " < p.price) ";
+
+    interface PricedProduct {
+        Product getProduct();
+        BigDecimal getEffectivePrice();
+    }
+
+    interface ProductDetailPrice extends PricedProduct {
+        String getPromotionName();
+        Instant getPromotionEndsAt();
+    }
+
+    interface ProductPrice {
+        Long getProductId();
+        BigDecimal getEffectivePrice();
+    }
+
+    @Query("select p.id as productId, " + EFFECTIVE_PRICE + " as effectivePrice from Product p where p.id in :ids")
+    List<ProductPrice> findEffectivePrices(@Param("ids") Collection<Long> ids, @Param("pricingTime") Instant pricingTime);
+
+    @Query("""
+            select p as product, coalesce(winner.salePrice, p.price) as effectivePrice,
+                   campaign.name as promotionName, campaign.endsAt as promotionEndsAt
+            from Product p join p.category c
+            left join PromotionItem winner on winner.product.id = p.id and winner.id in (
+                select offer.id from PromotionItem offer where offer.product.id = p.id and
+            """ + ACTIVE_OFFER + """
+            )
+            left join winner.campaign campaign
+            where p.id = :id and p.status = true and c.status = true
+            order by winner.salePrice asc, campaign.endsAt desc, campaign.id asc
+            limit 1
+            """)
+    Optional<ProductDetailPrice> findActivePricedProduct(@Param("id") Long id, @Param("pricingTime") Instant pricingTime);
 
     String CLASSIFICATIONS = """
             select distinct new com.stationery.shop.catalog.CatalogDtos$ClassificationDto(c.id, p.brand, p.productType)
@@ -33,20 +78,29 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
               and (:categoryId is null or c.id = :categoryId)
               and (:productType = '' or p.productType = :productType)
               and (:filterBrands = false or p.brand in :brands)
-              and (:minPrice is null or p.price >= :minPrice)
-              and (:maxPrice is null or p.price <= :maxPrice)
+              and (:minPrice is null or
+            """ + EFFECTIVE_PRICE + """
+                >= :minPrice)
+              and (:maxPrice is null or
+            """ + EFFECTIVE_PRICE + """
+                <= :maxPrice)
               and (:inStock = false or p.quantity > 0)
               and (:q = '' or lower(p.name) like lower(concat('%', :q, '%'))
                            or lower(coalesce(p.description, '')) like lower(concat('%', :q, '%')))
             """ + SALE_FILTER;
 
-    @Query(value = "select p " + PUBLIC_CATALOG + """
+    @Query(value = "select p as product, " + EFFECTIVE_PRICE + " as effectivePrice " + PUBLIC_CATALOG + """
             order by case when :bestSelling = true then (
                 select coalesce(sum(i.quantity), 0) from OrderItem i
                 where i.product = p and i.order.orderStatus = com.stationery.shop.entity.OrderStatus.COMPLETED
-            ) else 0 end desc
+            ) else 0 end desc,
+                case when :priceSort = 'price_asc' then
+            """ + EFFECTIVE_PRICE + """
+                end asc, case when :priceSort = 'price_desc' then
+            """ + EFFECTIVE_PRICE + """
+                end desc
             """, countQuery = "select count(p) " + PUBLIC_CATALOG)
-    Page<Product> search(@Param("q") String q,
+    Page<PricedProduct> search(@Param("q") String q,
                          @Param("categoryId") Long categoryId,
                          @Param("productType") String productType,
                          @Param("onSale") boolean onSale,
@@ -56,10 +110,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                          @Param("maxPrice") BigDecimal maxPrice,
                          @Param("inStock") boolean inStock,
                          @Param("bestSelling") boolean bestSelling,
+                         @Param("priceSort") String priceSort,
+                         @Param("pricingTime") Instant pricingTime,
                          Pageable pageable);
 
     @Query(CLASSIFICATIONS + " and p.status = true and c.status = true " + SALE_FILTER)
-    List<ClassificationDto> findPublicClassifications(@Param("onSale") boolean onSale);
+    List<ClassificationDto> findPublicClassifications(@Param("onSale") boolean onSale, @Param("pricingTime") Instant pricingTime);
 
     @Query(CLASSIFICATIONS)
     List<ClassificationDto> findAdminClassifications();

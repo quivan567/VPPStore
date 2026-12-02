@@ -16,11 +16,16 @@ export const authApi = {
 export const profileApi = {
   get: () => data(api.get('/api/users/me')),
   update: (payload) => data(api.put('/api/users/me', payload)),
+  uploadAvatar: (file) => {
+    const body = new FormData()
+    body.append('file', file)
+    return data(api.putForm('/api/users/me/avatar', body))
+  },
 }
 
 export const catalogApi = {
-  products: (params) => data(api.get('/api/products', { params, paramsSerializer: { indexes: null } })),
-  classifications: (params) => data(api.get('/api/products/classifications', { params })),
+  products: (params, signal) => data(api.get('/api/products', { params, signal, paramsSerializer: { indexes: null } })),
+  classifications: (params, signal) => data(api.get('/api/products/classifications', { params, signal })),
   product: (id) => data(api.get(`/api/products/${id}`)),
   categories: () => data(api.get('/api/categories')),
 }
@@ -38,6 +43,7 @@ export const orderApi = {
   previewCoupon: (code) => data(api.post('/api/orders/coupon-preview', { code })),
   myOrders: () => data(api.get('/api/orders/my')),
   myOrder: (id) => data(api.get(`/api/orders/my/${id}`)),
+  cancelMyOrder: (id) => data(api.post(`/api/orders/my/${id}/cancel`)),
 }
 
 export const couponApi = {
@@ -45,8 +51,8 @@ export const couponApi = {
 }
 
 export const notificationApi = {
-  list: () => data(api.get('/api/notifications')),
-  unreadCount: () => data(api.get('/api/notifications/unread-count')),
+  list: (signal) => data(api.get('/api/notifications', { signal })),
+  unreadCount: (signal) => data(api.get('/api/notifications/unread-count', { signal })),
   markRead: (id) => data(api.post(`/api/notifications/${id}/read`)),
   markAllRead: () => data(api.post('/api/notifications/read-all')),
 }
@@ -66,7 +72,7 @@ export const adminApi = {
   trackingDemo: () => data(api.post('/api/admin/tracking/demo')),
   trackingClear: () => data(api.delete('/api/admin/tracking')),
 
-  products: (params) => data(api.get('/api/admin/products', { params })),
+  products: (params, signal) => data(api.get('/api/admin/products', { params, signal })),
   productStats: () => data(api.get('/api/admin/products/stats')),
   productClassifications: () => data(api.get('/api/admin/products/classifications')),
   classificationOptions: () => data(api.get('/api/admin/classifications')),
@@ -112,6 +118,10 @@ export const adminApi = {
   updateOrderItem: (orderId, itemId, quantity) =>
     data(api.patch(`/api/admin/orders/${orderId}/items/${itemId}`, { quantity })),
 
+  promotions: () => data(api.get('/api/admin/promotions')),
+  createPromotion: (payload) => data(api.post('/api/admin/promotions', payload)),
+  updatePromotion: (id, payload) => data(api.put(`/api/admin/promotions/${id}`, payload)),
+  setPromotionStatus: (id, enabled) => data(api.patch(`/api/admin/promotions/${id}/status`, { enabled })),
   coupons: () => data(api.get('/api/admin/coupons')),
   createCoupon: (payload) => data(api.post('/api/admin/coupons', payload)),
   setCouponStatus: (id, active) => data(api.patch(`/api/admin/coupons/${id}/status`, { active })),

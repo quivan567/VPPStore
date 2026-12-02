@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2,
   ClipboardList,
@@ -27,8 +27,10 @@ import {
   Pagination,
   useDebounce,
 } from '../../components/ui'
-import { ORDER_STATUS, ORDER_TRANSITIONS, PAYMENT_STATUS } from '../../utils/constants'
+import { ORDER_STATUS, PAYMENT_STATUS, availableOrderTransitions } from '../../utils/constants'
+import { customerOrderStage } from '../../utils/customerOrder'
 import { formatDateTime, formatMoney } from '../../utils/format'
+import { useAdminOrderRefresh } from './useAdminOrderRefresh'
 
 function avatarLetter(name) {
   return (name || '?').trim().charAt(0).toUpperCase()
@@ -47,15 +49,21 @@ function PctBadge({ value }) {
   )
 }
 
-function StatCard({ icon: Icon, label, value, pct, tone }) {
+function StatCard({ icon: Icon, label, value, pct, tone, active, onClick }) {
   const tones = {
     navy: 'bg-ink/10 text-ink',
     amber: 'bg-amber-100 text-amber-700',
     blue: 'bg-blue-100 text-ink-soft',
     green: 'bg-emerald-100 text-emerald-700',
   }
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <div className="card flex items-start gap-4 p-4 sm:p-5">
+    <Tag
+      type={onClick ? 'button' : undefined}
+      aria-pressed={onClick ? active : undefined}
+      onClick={onClick}
+      className={`card flex items-start gap-4 p-4 text-left sm:p-5 ${onClick ? 'hover:border-ink/30 aria-pressed:bg-blue-50' : ''}`}
+    >
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
         <Icon size={22} />
       </span>
@@ -64,7 +72,7 @@ function StatCard({ icon: Icon, label, value, pct, tone }) {
         <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{value ?? '—'}</p>
         <PctBadge value={pct} />
       </div>
-    </div>
+    </Tag>
   )
 }
 
@@ -85,15 +93,9 @@ function TableSkeleton() {
   )
 }
 
-function commonNextStatus(statuses) {
-  if (!statuses.length) return null
-  const sets = statuses.map((s) => new Set(ORDER_TRANSITIONS[s] ?? []))
-  const first = [...sets[0]]
-  const shared = first.filter((st) => sets.every((set) => set.has(st)))
-  return shared.length === 1 ? shared[0] : shared.includes('CONFIRMED') ? 'CONFIRMED' : shared[0] ?? null
-}
-
 export default function OrdersPage() {
+  const [params, setParams] = useSearchParams()
+  const awaitingApproval = params.get('awaitingApproval') === 'true'
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [paymentStatus, setPaymentStatus] = useState('')
@@ -106,12 +108,13 @@ export default function OrdersPage() {
   const [busy, setBusy] = useState(false)
 
   const q = useDebounce(search)
-  const stats = useAsync(() => adminApi.orderStats(), [])
-  const { data, loading, error, reload } = useAsync(
+  const { data: stats, reload: reloadStats } = useAsync(() => adminApi.orderStats(), [])
+  const { data, loading, pending, error, reload } = useAsync(
     () =>
       adminApi.orders({
         q,
-        status: status || undefined,
+        status: !awaitingApproval && status ? status : undefined,
+        awaitingApproval: awaitingApproval || undefined,
         paymentStatus: paymentStatus || undefined,
         from: from || undefined,
         to: to || undefined,
@@ -119,19 +122,45 @@ export default function OrdersPage() {
         page,
         size: 10,
       }),
-    [q, status, paymentStatus, from, to, sort, page],
+    [q, status, awaitingApproval, paymentStatus, from, to, sort, page],
   )
 
-  useEffect(() => setPage(0), [q, status, paymentStatus, from, to, sort])
-  useEffect(() => setSelected(new Set()), [data])
+  const refresh = useCallback((options) => {
+    reload(options)
+    reloadStats(options)
+  }, [reload, reloadStats])
+  useAdminOrderRefresh(refresh, !busy && !bulkTarget)
+
+  useEffect(() => setPage(0), [q, status, awaitingApproval, paymentStatus, from, to, sort])
+  useEffect(() => setSelected(new Set()), [q, status, awaitingApproval, paymentStatus, from, to, sort, page])
+  useEffect(() => {
+    if (data && !pending && !loading && !error && page >= Math.max(1, data.totalPages)) {
+      setPage(Math.max(0, data.totalPages - 1))
+    }
+  }, [data, pending, loading, error, page])
 
   const items = data?.content ?? []
   const allIds = items.map((o) => o.id)
   const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id))
-  const someSelected = selected.size > 0
+  const selectedOrders = items.filter((order) => selected.has(order.id))
+  const actionCounts = new Map()
+  for (const order of selectedOrders) {
+    for (const next of availableOrderTransitions(order)) actionCounts.set(next, (actionCounts.get(next) ?? 0) + 1)
+  }
+  const eligibleCount = actionCounts.get(bulkTarget) ?? 0
 
-  const selectedOrders = useMemo(() => items.filter((o) => selected.has(o.id)), [items, selected])
-  const bulkStatus = useMemo(() => commonNextStatus(selectedOrders.map((o) => o.orderStatus)), [selectedOrders])
+  const selectApprovalQueue = (enabled) => {
+    const next = new URLSearchParams(params)
+    if (enabled) {
+      next.set('awaitingApproval', 'true')
+      setPaymentStatus('')
+    } else {
+      next.delete('awaitingApproval')
+    }
+    setStatus('')
+    setPage(0)
+    setParams(next)
+  }
 
   const toggleAll = () => {
     if (allSelected) setSelected(new Set())
@@ -163,7 +192,7 @@ export default function OrdersPage() {
         o.totalAmount,
         o.paymentMethod,
         PAYMENT_STATUS[o.paymentStatus]?.label ?? o.paymentStatus,
-        ORDER_STATUS[o.orderStatus]?.label ?? o.orderStatus,
+        customerOrderStage(o) === 'WAITING_PAYMENT' ? 'Chờ thanh toán' : ORDER_STATUS[o.orderStatus]?.label ?? o.orderStatus,
       ]),
     ]
     const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
@@ -177,17 +206,13 @@ export default function OrdersPage() {
   }
 
   const applyBulk = async () => {
-    if (!bulkTarget) return
+    if (busy || !bulkTarget || !eligibleCount) return
     setBusy(true)
     let ok = 0
     let fail = 0
     try {
       for (const o of selectedOrders) {
-        const allowed = ORDER_TRANSITIONS[o.orderStatus] ?? []
-        if (!allowed.includes(bulkTarget)) {
-          fail += 1
-          continue
-        }
+        if (!availableOrderTransitions(o).includes(bulkTarget)) continue
         try {
           await adminApi.setOrderStatus(o.id, bulkTarget)
           ok += 1
@@ -198,15 +223,14 @@ export default function OrdersPage() {
       if (ok) toast.success(`Đã cập nhật ${ok} đơn sang "${ORDER_STATUS[bulkTarget].label}"`)
       if (fail) toast.error(`${fail} đơn không thể cập nhật`)
       setSelected(new Set())
-      reload()
-      stats.reload()
+      refresh({ quiet: true })
     } finally {
       setBusy(false)
       setBulkTarget(null)
     }
   }
 
-  const s = stats.data
+  const s = stats
 
   return (
     <div>
@@ -230,7 +254,8 @@ export default function OrdersPage() {
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={ShoppingBag} label="Tổng đơn hàng" value={s?.totalOrders} pct={s?.totalChangePct} tone="navy" />
-        <StatCard icon={Clock} label="Chờ xác nhận" value={s?.pendingOrders} pct={s?.pendingChangePct} tone="amber" />
+        <StatCard icon={Clock} label="Đơn cần duyệt" value={s?.awaitingApprovalOrders} tone="amber"
+          active={awaitingApproval} onClick={() => selectApprovalQueue(!awaitingApproval)} />
         <StatCard icon={Package} label="Đang xử lý" value={s?.processingOrders} pct={s?.processingChangePct} tone="blue" />
         <StatCard icon={CheckCircle2} label="Đã giao thành công" value={s?.completedOrders} pct={s?.completedChangePct} tone="green" />
       </div>
@@ -247,11 +272,11 @@ export default function OrdersPage() {
               aria-label="Tìm kiếm đơn hàng"
             />
           </div>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái đơn">
+          <select className="input" value={status} disabled={awaitingApproval} onChange={(e) => setStatus(e.target.value)} aria-label="Lọc trạng thái đơn">
             <option value="">Mọi trạng thái đơn</option>
             {Object.entries(ORDER_STATUS).map(([k, v]) => (
               <option key={k} value={k}>
-                {v.label}
+                {k === 'PENDING' ? 'Đơn mới (chờ thanh toán hoặc duyệt)' : v.label}
               </option>
             ))}
           </select>
@@ -299,7 +324,7 @@ export default function OrdersPage() {
               className="btn-ghost w-full text-slate-500"
               onClick={() => {
                 setSearch('')
-                setStatus('')
+                selectApprovalQueue(false)
                 setPaymentStatus('')
                 setFrom('')
                 setTo('')
@@ -312,12 +337,13 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {someSelected && (
+      {selectedOrders.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/80 px-4 py-3">
-          <p className="text-sm font-medium text-ink">Đã chọn {selected.size} đơn</p>
+          <p className="text-sm font-medium text-ink">Đã chọn {selectedOrders.length} đơn</p>
           <select
             className="input w-auto min-w-[200px] bg-white"
             defaultValue=""
+            disabled={!actionCounts.size || busy}
             onChange={(e) => {
               if (e.target.value) setBulkTarget(e.target.value)
               e.target.value = ''
@@ -325,12 +351,9 @@ export default function OrdersPage() {
             aria-label="Cập nhật hàng loạt"
           >
             <option value="">Cập nhật trạng thái...</option>
-            {(bulkStatus
-              ? [bulkStatus]
-              : [...new Set(selectedOrders.flatMap((o) => ORDER_TRANSITIONS[o.orderStatus] ?? []))]
-            ).map((st) => (
+            {Array.from(actionCounts, ([st, count]) => (
               <option key={st} value={st}>
-                {ORDER_STATUS[st].label}
+                {st === 'CONFIRMED' ? 'Duyệt đơn' : ORDER_STATUS[st].label} ({count})
               </option>
             ))}
           </select>
@@ -408,7 +431,7 @@ export default function OrdersPage() {
                         <PaymentBadge status={o.paymentStatus} />
                       </td>
                       <td className="td">
-                        <OrderStatusBadge status={o.orderStatus} />
+                        <OrderStatusBadge status={o.orderStatus} awaitingPayment={customerOrderStage(o) === 'WAITING_PAYMENT'} />
                       </td>
                       <td className="td text-right">
                         <Link
@@ -416,7 +439,7 @@ export default function OrdersPage() {
                           className="btn-ghost btn-sm inline-flex"
                           aria-label={`Xem chi tiết đơn ${o.orderCode}`}
                         >
-                          <Eye size={16} /> Chi tiết
+                          <Eye size={16} /> {availableOrderTransitions(o).includes('CONFIRMED') ? 'Xem để duyệt' : 'Chi tiết'}
                         </Link>
                       </td>
                     </tr>
@@ -441,15 +464,17 @@ export default function OrdersPage() {
         open={!!bulkTarget}
         title="Cập nhật hàng loạt"
         message={
-          bulkTarget === 'CANCELLED'
-            ? `Hủy ${selected.size} đơn đã chọn? Tồn kho sẽ được hoàn lại.`
-            : `Chuyển ${selected.size} đơn sang "${ORDER_STATUS[bulkTarget]?.label}"?`
+          !eligibleCount
+            ? 'Các đơn đã chọn hiện không còn đủ điều kiện.'
+            : bulkTarget === 'CANCELLED'
+            ? `Hủy ${eligibleCount} đơn đủ điều kiện? Tồn kho sẽ được hoàn lại. Đơn đã thanh toán VNPay cần được hoàn tiền thủ công.`
+            : `Chuyển ${eligibleCount} đơn đủ điều kiện sang "${ORDER_STATUS[bulkTarget]?.label}"?`
         }
         danger={bulkTarget === 'CANCELLED'}
         loading={busy}
         confirmText={busy ? 'Đang cập nhật...' : 'Cập nhật'}
-        onClose={() => setBulkTarget(null)}
-        onConfirm={applyBulk}
+        onClose={() => { if (!busy) setBulkTarget(null) }}
+        onConfirm={eligibleCount ? applyBulk : () => setBulkTarget(null)}
       />
       {busy && (
         <div className="pointer-events-none fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-lg bg-ink px-3 py-2 text-sm text-white shadow-lg">

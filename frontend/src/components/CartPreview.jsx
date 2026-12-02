@@ -1,75 +1,44 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ShoppingCart, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { formatMoney } from '../utils/format'
 import ProductImage from './ProductImage'
 import { ErrorState, Spinner } from './ui'
+import { useHeaderPopover } from './useHeaderPopover'
 
-export default function CartPreview({ compact = false }) {
+export default function CartPreview({ compact = false, activePanel, setActivePanel }) {
   const { isAuthenticated } = useAuth()
   const { cart, loading, loadError, refresh } = useCart()
-  const { key } = useLocation()
-  const [open, setOpen] = useState(false)
-  const wrapper = useRef(null)
-  const trigger = useRef(null)
+  const { open, close, closeAndFocus, wrapperProps, triggerProps } = useHeaderPopover('cart', activePanel, setActivePanel)
   const count = cart.totalQuantity
-  const close = () => setOpen(false)
-
-  useEffect(() => setOpen(false), [key])
-
-  useEffect(() => {
-    if (!open) return
-    const closeOnOutsidePress = (event) => {
-      if (!wrapper.current?.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', closeOnOutsidePress)
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
-  }, [open])
-
-  const closeAndFocus = () => {
-    close()
-    trigger.current?.focus()
-  }
 
   return (
-    <div
-      ref={wrapper}
-      className="relative"
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
-      }}
-      onKeyDown={(event) => {
-        if (open && event.key === 'Escape') closeAndFocus()
-      }}
-    >
+    <div {...wrapperProps} className="md:relative">
       <button
         type="button"
-        ref={trigger}
-        onClick={() => setOpen((visible) => !visible)}
-        aria-expanded={open}
+        {...triggerProps}
         aria-controls="store-cart-preview"
         aria-label={`Giỏ hàng (${count} sản phẩm)`}
         title={compact ? 'Giỏ hàng' : undefined}
-        className={`inline-flex items-center text-sm font-semibold ${compact ? 'store-toolbar-action size-10 justify-center aria-expanded:bg-blue-100' : 'min-h-11 gap-3 rounded-lg px-3 text-ink hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-expanded:bg-blue-50 motion-safe:transition-colors motion-safe:duration-200'}`}
+        className="store-header-action"
       >
-        <span className="relative grid size-6 shrink-0 place-items-center" aria-hidden="true">
-          <ShoppingCart size={23} strokeWidth={2.15} />
+        <span className="relative grid size-[22px] shrink-0 place-items-center" aria-hidden="true">
+          <ShoppingCart size={22} />
           {count > 0 && (
-            <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] leading-none font-bold text-white tabular-nums ring-2 ring-white">
+            <span className="store-header-count">
               {count > 99 ? '99+' : count}
             </span>
           )}
         </span>
-        {!compact && <span className="hidden whitespace-nowrap md:inline">Giỏ hàng</span>}
+        {!compact && <span className="hidden min-w-0 truncate lg:block">Giỏ hàng</span>}
       </button>
 
       <section
         id="store-cart-preview"
         aria-labelledby="store-cart-heading"
         hidden={!open}
-        className={`absolute top-full right-0 z-50 mt-3 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-[0_16px_48px_-12px_rgba(16,31,60,0.28)] ${open ? 'surface-enter' : ''} ${compact ? 'max-md:fixed max-md:inset-x-4 max-md:top-[var(--store-header-nav-height)] max-md:mt-1 max-md:w-auto' : ''}`}
+        className={`absolute top-full right-0 z-50 mt-1 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-[0_16px_48px_-12px_rgba(16,31,60,0.28)] ${open ? 'surface-enter' : ''} ${compact ? 'max-md:fixed max-md:inset-x-4 max-md:top-[var(--store-header-nav-height)] max-md:w-auto' : ''}`}
       >
         {open && (
           <div className="flex max-h-[min(32rem,calc(100dvh-7rem))] min-h-0 flex-col">

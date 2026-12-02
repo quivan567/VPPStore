@@ -188,6 +188,22 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.message").value("Không tìm thấy đơn hàng"));
     }
 
+    @Test
+    void huyDonYeuCauDangNhap() throws Exception {
+        mvc.perform(post("/api/orders/my/7/cancel")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void huyDonDaXacNhanTra409() throws Exception {
+        when(orderService.cancelMyOrder(7L))
+                .thenThrow(new ApiException(HttpStatus.CONFLICT, "Bạn chỉ có thể hủy đơn khi cửa hàng chưa xác nhận"));
+
+        mvc.perform(post("/api/orders/my/7/cancel").with(user("an").roles("CUSTOMER")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Bạn chỉ có thể hủy đơn khi cửa hàng chưa xác nhận"));
+    }
+
     // ===================== Hoa don PDF =====================
 
     @Test
@@ -233,6 +249,19 @@ class OrderControllerTest {
         // then
         result.andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Không tìm thấy đơn hàng"));
+    }
+
+    @Test
+    void hoaDonChuaThanhToanTra409JsonKhiClientYeuCauPdf() throws Exception {
+        when(orderService.invoice(7L))
+                .thenThrow(new ApiException(HttpStatus.CONFLICT, "Đơn hàng chưa thanh toán, chưa thể xuất hóa đơn"));
+
+        mvc.perform(get("/api/orders/my/7/invoice")
+                        .accept(MediaType.APPLICATION_PDF)
+                        .with(user("an").roles("CUSTOMER")))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value("Đơn hàng chưa thanh toán, chưa thể xuất hóa đơn"));
     }
 
     private static MockHttpServletRequestBuilder checkout(String body) {

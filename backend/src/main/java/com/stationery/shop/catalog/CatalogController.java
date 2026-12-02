@@ -4,6 +4,7 @@ import com.stationery.shop.catalog.CatalogDtos.CategoryDto;
 import com.stationery.shop.catalog.CatalogDtos.ClassificationDto;
 import com.stationery.shop.catalog.CatalogDtos.PageResponse;
 import com.stationery.shop.catalog.CatalogDtos.ProductDto;
+import com.stationery.shop.catalog.CatalogDtos.PromotionDto;
 import com.stationery.shop.repository.CategoryRepository;
 import com.stationery.shop.repository.ProductRepository;
 import org.springframework.data.domain.PageRequest;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -56,8 +58,6 @@ public class CatalogController {
         }
         Sort newest = Sort.by(Sort.Order.desc("id"));
         Sort order = switch (sort) {
-            case "price_asc" -> Sort.by(Sort.Order.asc("price")).and(newest);
-            case "price_desc" -> Sort.by(Sort.Order.desc("price")).and(newest);
             case "name" -> Sort.by(Sort.Order.asc("name")).and(newest);
             case "name_desc" -> Sort.by(Sort.Order.desc("name")).and(newest);
             case "oldest" -> Sort.by(Sort.Order.asc("id"));
@@ -66,20 +66,21 @@ public class CatalogController {
         int safeSize = Math.min(Math.max(size, 1), 60);
         boolean filterBrands = brands != null && !brands.isEmpty();
         var result = productRepository.search(q.trim(), categoryId, productType.trim(), onSale, filterBrands,
-                filterBrands ? brands : List.of(""), minPrice, maxPrice, inStock, "best_selling".equals(sort),
+                filterBrands ? brands : List.of(""), minPrice, maxPrice, inStock, "best_selling".equals(sort), sort, Instant.now(),
                 PageRequest.of(Math.max(page, 0), safeSize, order));
-        return PageResponse.of(result, ProductDto::from);
+        return PageResponse.of(result, row -> ProductDto.from(row.getProduct(), row.getEffectivePrice()));
     }
 
     @GetMapping("/products/classifications")
     public List<ClassificationDto> classifications(@RequestParam(defaultValue = "false") boolean onSale) {
-        return productRepository.findPublicClassifications(onSale);
+        return productRepository.findPublicClassifications(onSale, Instant.now());
     }
 
     @GetMapping("/products/{id}")
     public ProductDto product(@PathVariable Long id) {
-        return productRepository.findActiveById(id)
-                .map(ProductDto::from)
+        return productRepository.findActivePricedProduct(id, Instant.now())
+                .map(row -> ProductDto.from(row.getProduct(), row.getEffectivePrice(),
+                        row.getPromotionEndsAt() == null ? null : new PromotionDto(row.getPromotionName(), row.getPromotionEndsAt())))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Khong tim thay san pham"));
     }
 

@@ -11,6 +11,17 @@ import { trackEvent } from '../utils/tracking'
 
 const CartContext = createContext(null)
 const EMPTY = { items: [], totalQuantity: 0, totalAmount: 0 }
+const MIN_ADD_FEEDBACK_MS = 350
+const createCartScope = () => ({ operations: [], tail: null, revision: 0 })
+
+async function addWithFeedback(request, startedAt) {
+  try {
+    return await request()
+  } finally {
+    const remaining = MIN_ADD_FEEDBACK_MS - (performance.now() - startedAt)
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining))
+  }
+}
 
 /**
  * Giỏ hàng được lưu theo tài khoản đăng nhập.
@@ -20,8 +31,8 @@ export function CartProvider({ children }) {
   const [cart, setCart] = useState(EMPTY)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
-  const [pending, setPending] = useState(null)
-  const cartScope = useRef({ busy: false, revision: 0 })
+  const [operations, setOperations] = useState([])
+  const cartScope = useRef(createCartScope())
   const userId = user?.id
 
   const refresh = useCallback(async ({ quiet = false } = {}) => {
@@ -43,8 +54,8 @@ export function CartProvider({ children }) {
 
   useEffect(() => {
     if (authLoading) return
-    cartScope.current = { busy: false, revision: 0 }
-    setPending(null)
+    cartScope.current = createCartScope()
+    setOperations([])
     setCart(EMPTY)
     setLoadError(null)
     toast.dismiss('cart-added', 'cart-added')
@@ -56,27 +67,39 @@ export function CartProvider({ children }) {
     refresh()
   }, [authLoading, userId, refresh])
 
-  const run = useCallback(async (operation, fn, onSuccess) => {
+  const run = useCallback((operation, fn, onSuccess) => {
     const scope = cartScope.current
-    if (scope.busy) return false
-    scope.busy = true
-    setPending(operation)
-    try {
-      const next = await fn()
-      if (scope !== cartScope.current) return false
-      scope.revision++
-      setCart(next)
-      setLoadError(null)
-      setLoading(false)
-      onSuccess?.(next)
-      return true
-    } catch (e) {
-      if (scope === cartScope.current) toast.error(errorMessage(e))
-      return false
-    } finally {
-      scope.busy = false
-      if (scope === cartScope.current) setPending(null)
+    const adding = operation.type === 'add'
+    if (!adding && scope.operations.length > 0) return Promise.resolve(false)
+    if (adding && scope.operations.some((queued) => queued.type === 'add' && queued.productId === operation.productId)) {
+      return Promise.resolve(false)
     }
+    scope.operations = [...scope.operations, operation]
+    setOperations(scope.operations)
+    const startedAt = performance.now()
+
+    // Mỗi phản hồi là toàn bộ giỏ hàng, vì vậy xử lý các yêu cầu theo thứ tự bấm.
+    const result = Promise.resolve(scope.tail).then(async () => {
+      if (scope !== cartScope.current) return false
+      try {
+        const next = await (adding ? addWithFeedback(fn, startedAt) : fn())
+        if (scope !== cartScope.current) return false
+        scope.revision++
+        setCart(next)
+        setLoadError(null)
+        setLoading(false)
+        onSuccess?.(next)
+        return true
+      } catch (e) {
+        if (scope === cartScope.current) toast.error(errorMessage(e))
+        return false
+      } finally {
+        scope.operations = scope.operations.filter((queued) => queued !== operation)
+        if (scope === cartScope.current) setOperations(scope.operations)
+      }
+    })
+    scope.tail = result
+    return result
   }, [])
 
   const addItem = useCallback(
@@ -110,8 +133,10 @@ export function CartProvider({ children }) {
         return false
       }
 
-      trackEvent('add_to_cart', { productId: product.id, quantity })
-      return run({ type: 'add', productId: product.id }, () => cartApi.add(product.id, quantity), (next) => {
+      return run({ type: 'add', productId: product.id }, () => {
+        trackEvent('add_to_cart', { productId: product.id, quantity })
+        return cartApi.add(product.id, quantity)
+      }, (next) => {
         const item = next.items.find((entry) => entry.productId === product.id)
         const addedProduct = item ?? product
 
@@ -173,8 +198,14 @@ export function CartProvider({ children }) {
   const clearCart = useCallback(() => run({ type: 'clear' }, () => cartApi.clear()), [run])
 
   const value = useMemo(
-    () => ({ cart, loading, loadError, busy: pending !== null, pending, refresh, addItem, updateQuantity, removeItem, clearCart, setCart }),
-    [cart, loading, loadError, pending, refresh, addItem, updateQuantity, removeItem, clearCart],
+    () => ({
+      cart, loading, loadError,
+      busy: operations.length > 0,
+      pending: operations[0] ?? null,
+      addingProductIds: new Set(operations.filter(({ type }) => type === 'add').map(({ productId }) => productId)),
+      refresh, addItem, updateQuantity, removeItem, clearCart, setCart,
+    }),
+    [cart, loading, loadError, operations, refresh, addItem, updateQuantity, removeItem, clearCart],
   )
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

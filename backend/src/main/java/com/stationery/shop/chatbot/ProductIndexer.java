@@ -13,6 +13,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -164,10 +165,14 @@ public class ProductIndexer {
     }
 
     static String productText(Product p) {
+        return productText(p, p.getPrice());
+    }
+
+    static String productText(Product p, BigDecimal price) {
         return "Sản phẩm: %s. Loại: %s. Mô tả: %s. Giá: %s đồng. Còn %d sản phẩm trong kho."
                 .formatted(p.getName(), p.getCategory().getName(),
                         p.getDescription() == null ? "" : p.getDescription(),
-                        NumberFormat.getIntegerInstance(Locale.GERMANY).format(p.getPrice()), p.getQuantity());
+                        NumberFormat.getIntegerInstance(Locale.GERMANY).format(price), p.getQuantity());
     }
 
     private static String signature(List<Document> docs) throws Exception {

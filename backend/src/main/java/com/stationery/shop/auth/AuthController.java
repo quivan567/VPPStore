@@ -11,7 +11,9 @@ import com.stationery.shop.entity.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -20,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 /** Dang ky / dang nhap / dang xuat / phien hien tai + ho so ca nhan. Khop docs/api-contract.md muc 1. */
 @RestController
@@ -102,5 +105,19 @@ public class AuthController {
     @PutMapping("/users/me")
     public UserDto updateProfile(@Valid @RequestBody UpdateProfileRequest req) {
         return authService.updateProfile(currentUser.requireId(), req);
+    }
+
+    @GetMapping(value = "/users/me/avatar", produces = MediaType.IMAGE_JPEG_VALUE)
+    public ResponseEntity<byte[]> avatar() {
+        byte[] image = currentUser.requireEntity().getAvatarImage();
+        if (image == null) {
+            return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG).body(image);
+    }
+
+    @PutMapping(value = "/users/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserDto updateAvatar(@RequestParam("file") MultipartFile file) {
+        return authService.updateAvatar(currentUser.requireId(), file);
     }
 }

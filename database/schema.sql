@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
     password    VARCHAR(100) NOT NULL COMMENT 'BCrypt',
     phone       VARCHAR(15),
     address     VARCHAR(255),
+    avatar_image MEDIUMBLOB,
+    avatar_version VARCHAR(36),
     role        VARCHAR(20)  NOT NULL DEFAULT 'CUSTOMER' COMMENT 'CUSTOMER | ADMIN',
     status      BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -71,6 +73,27 @@ CREATE TABLE IF NOT EXISTS products (
     FOREIGN KEY (brand_id) REFERENCES brands (id),
     INDEX idx_products_category (category_id),
     INDEX idx_products_name (name)
+);
+
+CREATE TABLE IF NOT EXISTS promotion_campaigns (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(150) NOT NULL,
+    starts_at   TIMESTAMP(6) NOT NULL,
+    ends_at     TIMESTAMP(6) NOT NULL,
+    enabled     BOOLEAN NOT NULL,
+    discount_percent INT
+);
+
+CREATE TABLE IF NOT EXISTS promotion_products (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    campaign_id BIGINT NOT NULL,
+    product_id  BIGINT NOT NULL,
+    sale_price  DECIMAL(12,0) NOT NULL,
+    custom_price BOOLEAN,
+    CONSTRAINT uk_promotion_product UNIQUE (campaign_id, product_id),
+    INDEX idx_promotion_product (product_id),
+    CONSTRAINT fk_promotion_campaign FOREIGN KEY (campaign_id) REFERENCES promotion_campaigns(id),
+    CONSTRAINT fk_promotion_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS orders (

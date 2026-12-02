@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Loader2, ShoppingBag, ShoppingCart } from 'lucide-react'
+import { CalendarClock, ChevronRight, Loader2, ShoppingBag, ShoppingCart } from 'lucide-react'
 import { catalogApi } from '../../api'
 import { useAsync } from '../../components/useAsync'
 import { useCart } from '../../context/CartContext'
@@ -11,13 +11,14 @@ import { EmptyState, ErrorState, QuantityInput } from '../../components/ui'
 import ProductPrice from '../../components/ProductPrice'
 import { trackEvent } from '../../utils/tracking'
 import { storeCategoryName } from '../../utils/constants'
+import { formatPromotionTime } from '../../utils/promotionPricing'
 
 const RELATED_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'
 
 export default function ProductDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { addItem, busy, cart } = useCart()
+  const { addItem, addingProductIds, cart } = useCart()
   const [qty, setQty] = useState(1)
   const [cartAction, setCartAction] = useState(null)
 
@@ -29,12 +30,29 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     setQty(1)
-    window.scrollTo({ top: 0 })
   }, [id])
 
+  const productId = product?.id
+  const productName = product?.name
+  const promotionEndsAt = product?.promotion?.endsAt
   useEffect(() => {
-    if (product) trackEvent('view_product', { productId: product.id, name: product.name })
-  }, [product])
+    if (productId != null) trackEvent('view_product', { productId, name: productName })
+  }, [productId, productName])
+
+  useEffect(() => {
+    if (!promotionEndsAt) return
+    let timer
+    const refreshAtEnd = () => {
+      const remaining = Date.parse(promotionEndsAt) - Date.now()
+      if (remaining <= 0) {
+        reload({ quiet: true })
+      } else {
+        timer = window.setTimeout(refreshAtEnd, Math.min(remaining + 250, 2147483647))
+      }
+    }
+    refreshAtEnd()
+    return () => window.clearTimeout(timer)
+  }, [promotionEndsAt, reload])
 
   if (loading) {
     return (
@@ -80,10 +98,12 @@ export default function ProductDetailPage() {
   const inCart = cart.items.find((i) => i.productId === product.id)?.quantity ?? 0
   const available = Math.max(product.quantity - inCart, 0)
   const soldOut = product.quantity <= 0
+  const unavailable = soldOut || available === 0
+  const adding = addingProductIds.has(product.id) || cartAction !== null
   const relatedItems = (related.data?.content ?? []).filter((p) => p.id !== product.id).slice(0, 4)
 
   const add = async (action) => {
-    if (busy || cartAction) return
+    if (unavailable || adding) return
     setCartAction(action)
     try {
       if (await addItem(product, qty)) {
@@ -124,6 +144,15 @@ export default function ProductDetailPage() {
 
           <div className="mt-4">
             <ProductPrice price={product.price} originalPrice={product.originalPrice} large />
+            {promotionEndsAt && (
+              <div className="mt-2 flex items-start gap-2 text-sm text-slate-700">
+                <CalendarClock size={16} className="mt-0.5 shrink-0 text-ink" aria-hidden="true" />
+                <p className="min-w-0 break-words">
+                  <strong className="text-ink">{product.promotion.name}</strong>
+                  {' · Ưu đãi đến '}<time dateTime={promotionEndsAt}>{formatPromotionTime(promotionEndsAt)}</time>
+                </p>
+              </div>
+            )}
           </div>
 
           <p className="mt-3 text-sm">
@@ -138,18 +167,25 @@ export default function ProductDetailPage() {
 
           <div className="mt-5 flex items-center gap-4">
             <span className="text-sm font-medium text-slate-700">Số lượng</span>
-            <QuantityInput value={qty} min={1} max={Math.max(available, 1)} onChange={setQty} disabled={soldOut || available === 0 || busy} />
+            <QuantityInput value={qty} min={1} max={Math.max(available, 1)} onChange={setQty} disabled={unavailable || adding} />
           </div>
           {inCart > 0 && <p className="mt-2 text-xs text-slate-500">Bạn đã có {inCart} sản phẩm này trong giỏ hàng.</p>}
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" className="btn-secondary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy || !!cartAction} onClick={() => add('add')}>
+            <button type="button" className="btn-secondary flex-1 py-3 aria-busy:cursor-wait sm:flex-none"
+              disabled={unavailable} aria-disabled={unavailable || adding} aria-busy={cartAction === 'add'}
+              aria-label={cartAction === 'add' ? 'Đang thêm vào giỏ' : 'Thêm vào giỏ'} onClick={() => add('add')}>
               {cartAction === 'add' ? <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" /> : <ShoppingCart size={18} aria-hidden="true" />}
-              {cartAction === 'add' ? 'Đang thêm…' : 'Thêm vào giỏ'}
+              <span className="grid whitespace-nowrap" aria-hidden="true">
+                <span className={`col-start-1 row-start-1 ${cartAction === 'add' ? 'invisible' : ''}`}>Thêm vào giỏ</span>
+                <span className={`col-start-1 row-start-1 ${cartAction === 'add' ? '' : 'invisible'}`}>Đang thêm</span>
+              </span>
             </button>
-            <button type="button" className="btn-primary flex-1 py-3 sm:flex-none" disabled={soldOut || available === 0 || busy || !!cartAction} onClick={() => add('buy')}>
-              {cartAction === 'buy' && <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" />}
-              {cartAction === 'buy' ? 'Đang chuẩn bị giỏ hàng…' : 'Mua ngay'}
+            <button type="button" className="btn-primary flex-1 py-3 aria-busy:cursor-wait sm:flex-none"
+              disabled={unavailable} aria-disabled={unavailable || adding} aria-busy={cartAction === 'buy'}
+              aria-label={cartAction === 'buy' ? 'Đang chuẩn bị giỏ hàng' : undefined} onClick={() => add('buy')}>
+              {cartAction === 'buy' ? <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" /> : <ShoppingBag size={18} aria-hidden="true" />}
+              Mua ngay
             </button>
           </div>
 
