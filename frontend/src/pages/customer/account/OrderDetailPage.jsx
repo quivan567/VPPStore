@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FileText } from 'lucide-react'
 import { orderApi } from '../../../api'
 import { useAsync } from '../../../components/useAsync'
 import OrderTracker from '../../../components/OrderTracker'
@@ -69,6 +69,19 @@ export default function OrderDetailPage() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <PaymentCountdown remaining={remaining} />
               <PayVnpayButton orderId={order.id} disabled={remaining === 0} />
+            </div>
+          )}
+          {/* Nut xem hoa don PDF: mo tab moi, an khi don da huy (API tra 409) */}
+          {order.orderStatus !== 'CANCELLED' && (
+            <div className="mt-3">
+              <a
+                href={`/api/orders/my/${order.id}/invoice`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary btn-sm"
+              >
+                <FileText size={15} aria-hidden="true" /> Xem hóa đơn
+              </a>
             </div>
           )}
         </div>
