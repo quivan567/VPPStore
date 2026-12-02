@@ -50,6 +50,8 @@ public class OrderService {
     private final VnPayProperties vnPay;
     private final CouponService coupons;
     private final NotificationService notifications;
+    /** Lop thuong (khong phai bean): khong doi constructor de test cua nhom khong bi anh huong. */
+    private final InvoicePdfRenderer invoiceRenderer = new InvoicePdfRenderer();
 
     public OrderService(OrderRepository orders, OrderStatusLogRepository statusLogs, ProductRepository products,
                         CartService cartService, CurrentUser currentUser, ApplicationEventPublisher events,
@@ -192,6 +194,25 @@ public class OrderService {
         return orders.findByIdAndUserId(id, currentUser.requireId())
                 .map(this::customerOrder)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+    }
+
+    /** File hoa don: ten file (chi dung ma don, ASCII) + noi dung PDF. */
+    public record Invoice(String fileName, byte[] content) {
+    }
+
+    /**
+     * Hoa don PDF cua 1 don cua minh. Don khong ton tai/cua nguoi khac -> 404 (giong /my/{id}), don da huy -> 409.
+     * Ve PDF NGAY TRONG transaction: open-in-view=false, doc items/user ngoai transaction se loi lazy loading.
+     */
+    @Transactional(readOnly = true)
+    public Invoice invoice(Long id) {
+        Order order = orders.findByIdAndUserId(id, currentUser.requireId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.CONFLICT, "Đơn hàng đã hủy, không thể xuất hóa đơn");
+        }
+        byte[] pdf = invoiceRenderer.render(customerOrder(order));
+        return new Invoice("hoa-don-" + order.getOrderCode() + ".pdf", pdf);
     }
 
     private OrderDto customerOrder(Order order) {
