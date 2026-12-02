@@ -55,7 +55,7 @@
     },
     {
       "name": "Don hang",
-      "description": "Chay bang Postman Runner theo thu tu DH01 -> DH13 (backend dang chay). DH06 dat hang that: tru 1 ton kho san pham id=1 va tao don COD that cho an@gmail.com. Request \"Dat hang khi chua dang nhap\" co san cua nhom, khong co Tests.",
+      "description": "Chay bang Postman Runner theo thu tu trong folder (backend dang chay). DH06 dat hang that: tru 1 ton kho san pham id=1 va tao don COD that cho an@gmail.com. Request \"Dat hang khi chua dang nhap\" co san cua nhom, khong co Tests.",
       "item": [
         {
           "name": "Dat hang khi chua dang nhap",
@@ -277,6 +277,27 @@
           }
         },
         {
+          "name": "DH14 Tai hoa don PDF cua toi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Content-Type la application/pdf\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));",
+                  "pm.test(\"Mo truc tiep trong trinh duyet (inline)\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.match(/^inline/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my/{{orderId}}/invoice"
+          }
+        },
+        {
           "name": "DH09 Don khong ton tai",
           "event": [
             {
@@ -341,6 +362,26 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/orders/my/{{orderId}}"
+          }
+        },
+        {
+          "name": "DH15 Tai hoa don cua nguoi khac",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Ma trang thai 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Khong lo don ton tai\", () => pm.expect(pm.response.json().message).to.eql(\"Không tìm thấy đơn hàng\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my/{{orderId}}/invoice"
           }
         },
         {
