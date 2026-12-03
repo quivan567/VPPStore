@@ -1,10 +1,12 @@
 package com.stationery.shop.admin.user;
 
+import com.stationery.shop.auth.AuthDtos;
 import com.stationery.shop.dto.OrderDto;
 import com.stationery.shop.entity.Role;
 import com.stationery.shop.entity.User;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -87,6 +89,23 @@ public final class AdminUserDtos {
     public record StatusRequest(
             @NotNull(message = "Vui lòng chọn trạng thái")
             Boolean status
+    ) {
+    }
+
+    /** Tạo tài khoản ADMIN. Quyền luôn do server gán, không nhận từ client. */
+    public record CreateAdminRequest(
+            @NotBlank(message = "Vui lòng nhập họ tên")
+            @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
+            String fullName,
+            @NotBlank(message = "Email không hợp lệ")
+            @Size(max = 150, message = "Email tối đa 150 ký tự")
+            @Pattern(regexp = AuthDtos.EMAIL_REGEX, message = "Email không hợp lệ")
+            String email,
+            @Pattern(regexp = AuthDtos.PHONE_REGEX, message = "Số điện thoại không hợp lệ")
+            String phone,
+            @NotBlank(message = "Mật khẩu tối thiểu 6 ký tự")
+            @Size(min = 6, max = 72, message = "Mật khẩu từ 6 đến 72 ký tự")
+            String password
     ) {
     }
 }

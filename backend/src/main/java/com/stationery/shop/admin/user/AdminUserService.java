@@ -1,6 +1,7 @@
 package com.stationery.shop.admin.user;
 
 import com.stationery.shop.admin.user.AdminUserDtos.AddressCard;
+import com.stationery.shop.admin.user.AdminUserDtos.CreateAdminRequest;
 import com.stationery.shop.admin.user.AdminUserDtos.StatusRequest;
 import com.stationery.shop.admin.user.AdminUserDtos.UpdateUserRequest;
 import com.stationery.shop.admin.user.AdminUserDtos.UserDetail;
@@ -16,9 +17,11 @@ import com.stationery.shop.entity.Role;
 import com.stationery.shop.entity.User;
 import com.stationery.shop.repository.OrderRepository;
 import com.stationery.shop.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,14 +43,19 @@ import java.util.Objects;
 @Service
 public class AdminUserService {
 
+    private static final String EMAIL_TAKEN = "Email này đã được sử dụng";
+
     private final UserRepository users;
     private final OrderRepository orders;
     private final CurrentUser currentUser;
+    private final PasswordEncoder encoder;
 
-    public AdminUserService(UserRepository users, OrderRepository orders, CurrentUser currentUser) {
+    public AdminUserService(UserRepository users, OrderRepository orders, CurrentUser currentUser,
+                            PasswordEncoder encoder) {
         this.users = users;
         this.orders = orders;
         this.currentUser = currentUser;
+        this.encoder = encoder;
     }
 
     @Transactional(readOnly = true)
@@ -135,6 +143,27 @@ public class AdminUserService {
         user.setStatus(body.status());
         users.save(user);
         return UserSummary.from(user, orders.countByUserId(user.getId()));
+    }
+
+    @Transactional
+    public UserSummary createAdmin(CreateAdminRequest body) {
+        String email = body.email().trim();
+        if (users.existsByEmailIgnoreCase(email)) {
+            throw ApiException.field(HttpStatus.CONFLICT, "email", EMAIL_TAKEN);
+        }
+        User user = new User();
+        user.setFullName(body.fullName().trim());
+        user.setEmail(email);
+        user.setPassword(encoder.encode(body.password()));
+        user.setPhone(blankToNull(body.phone()));
+        user.setRole(Role.ADMIN);
+        user.setStatus(true);
+        try {
+            user = users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw ApiException.field(HttpStatus.CONFLICT, "email", EMAIL_TAKEN);
+        }
+        return UserSummary.from(user, 0);
     }
 
     @Transactional

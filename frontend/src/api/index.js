@@ -104,6 +104,7 @@ export const adminApi = {
   deleteCategory: (id) => data(api.delete(`/api/admin/categories/${id}`)),
 
   users: (params) => data(api.get('/api/admin/users', { params })),
+  createAdmin: (payload) => data(api.post('/api/admin/users', payload)),
   userStats: () => data(api.get('/api/admin/users/stats')),
   user: (id) => data(api.get(`/api/admin/users/${id}`)),
   updateUser: (id, payload) => data(api.put(`/api/admin/users/${id}`, payload)),
