@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Percent, Tags, TicketPercent, Users, X } from 'lucide-react'
+import { Activity, Boxes, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Menu, PenLine, Percent, ShieldPlus, Tags, TicketPercent, Users, X } from 'lucide-react'
+import CreateAdminModal from '../components/CreateAdminModal'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import RouteContent from '../routes/RouteContent'
@@ -61,6 +62,7 @@ export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [creatingAdmin, setCreatingAdmin] = useState(false)
 
   const handleLogout = async () => {
     await logout()
@@ -97,6 +99,9 @@ export default function AdminLayout() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
               {user?.fullName?.trim().charAt(0).toUpperCase()}
             </span>
+            <button type="button" onClick={() => setCreatingAdmin(true)} className="btn-secondary btn-sm">
+              <ShieldPlus size={15} /> <span className="hidden sm:inline">Thêm quản trị</span>
+            </button>
             <button type="button" onClick={handleLogout} className="btn-secondary btn-sm" aria-label="Đăng xuất">
               <LogOut size={15} /> <span className="hidden sm:inline">Đăng xuất</span>
             </button>
@@ -105,6 +110,7 @@ export default function AdminLayout() {
         <main className="p-4 sm:p-6">
           <RouteContent><Outlet /></RouteContent>
         </main>
+        <CreateAdminModal open={creatingAdmin} onClose={() => setCreatingAdmin(false)} />
       </div>
     </div>
   )

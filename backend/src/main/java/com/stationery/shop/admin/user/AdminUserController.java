@@ -1,5 +1,6 @@
 package com.stationery.shop.admin.user;
 
+import com.stationery.shop.admin.user.AdminUserDtos.CreateAdminRequest;
 import com.stationery.shop.admin.user.AdminUserDtos.StatusRequest;
 import com.stationery.shop.admin.user.AdminUserDtos.UpdateUserRequest;
 import com.stationery.shop.admin.user.AdminUserDtos.UserDetail;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,6 +58,12 @@ public class AdminUserController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return userService.list(q, name, email, phone, role, status, from, to, sort, page, size);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserSummary create(@Valid @RequestBody CreateAdminRequest body) {
+        return userService.createAdmin(body);
     }
 
     @GetMapping("/{id}")
